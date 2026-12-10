@@ -5,6 +5,8 @@ Not a claim of visual parity; inspect every rendered page before release.
 import argparse
 from hashlib import sha256
 from html import escape
+from PIL import Image
+from attention_zh import PAGES_ZH, TABLES_ZH, EMPHASIS_ZH
 import json
 from pathlib import Path
 import shutil
@@ -26,6 +28,7 @@ from normalize_flat import normalize
 from check_rendered_math import check_rendered_math
 from replace_table import cells
 from qa_pptx_objects import inspect
+from qa_rendered_text import inspect as inspect_rendered_text
 
 # Formal NeurIPS 2017 version, not revised arXiv. Coordinates normalized from
 # the original page image, preserving diagram and labels; caption is separately cited.
@@ -59,7 +62,9 @@ PAGES=[
 ]
 def sha(p): return sha256(Path(p).read_bytes()).hexdigest()
 
-def prepare(source,paper,katex):
+def prepare(source,paper,katex,language='en'):
+    pages,tables_spec=(PAGES_ZH,TABLES_ZH) if language=='zh' else (PAGES,TABLES)
+    font='Noto Sans CJK SC' if language=='zh' else 'Arial'
     source.mkdir();assets=source/"assets";assets.mkdir()
     figures=[]
     with fitz.open(paper) as doc:
@@ -78,7 +83,7 @@ def prepare(source,paper,katex):
     for slide,eid,latex,locator in EQUATIONS:
         rendered=subprocess.check_output(["node","-e","const k=require(process.argv[1]);process.stdout.write(k.renderToString(process.argv[2],{displayMode:true,throwOnError:true}));",str(katex/"dist/katex.js"),latex],text=True)
         temp=assets/(eid+".html")
-        temp.write_text('<!doctype html><link rel="stylesheet" href="'+(katex/"dist/katex.min.css").as_uri()+'"><style>body{margin:0;background:white}#math{display:inline-block;font-size:28px;padding:8px;color:#000}</style><div id="math">'+rendered+'</div>',encoding="utf-8")
+        temp.write_text('<!doctype html><link rel="stylesheet" href="'+(katex/"dist/katex.min.css").as_uri()+'"><style>body{margin:0;background:white}#math{display:inline-block;font-size:48px;padding:12px;color:#000}</style><div id="math">'+rendered+'</div>',encoding="utf-8")
         dest=assets/(eid+".png")
         with sync_playwright() as p:
             browser=p.chromium.launch()
@@ -87,81 +92,89 @@ def prepare(source,paper,katex):
             page.locator("#math").screenshot(path=str(dest))
             browser.close()
         temp.unlink()
-        formulas.append({"slide":slide,"id":eid,"latex":latex,"source":locator,"asset":"assets/"+dest.name,"asset_sha256":sha(dest),"size_pt":24,"color":"000000"})
+        formulas.append({"preview_width_px":Image.open(dest).width/2,"slide":slide,"id":eid,"latex":latex,"source":locator,"asset":"assets/"+dest.name,"asset_sha256":sha(dest),"size_pt":24,"color":"000000"})
     tables=[]
-    for slide,tid,locator,data in TABLES:
+    for slide,tid,locator,data in tables_spec:
         # Retain semantic HTML separately as an editable table source; the
         # single preview image is a deterministic bridge to a native PPTX table.
         temp=assets/(tid+".html");dest=assets/(tid+".png")
         markup='<table>'+''.join('<tr>'+''.join(f'<{"th" if i==0 else "td"}>{escape(v)}</{"th" if i==0 else "td"}>' for v in row)+'</tr>' for i,row in enumerate(data))+'</table>'
-        temp.write_text('<!doctype html><style>body{margin:0;background:white;font:18px Arial}table{border-collapse:collapse;width:440px;table-layout:fixed}th,td{padding:8px;border-bottom:1px solid #d8dee8;text-align:center}th{color:#083f86}th:first-child,td:first-child{text-align:left}</style>'+markup,encoding="utf-8")
+        temp.write_text('<!doctype html><style>body{margin:0;background:white;font:28px '+font+'}table{border-collapse:collapse;width:690px;table-layout:fixed}th,td{padding:15px;border-bottom:1px solid #d8dee8;text-align:center}th{color:#083f86}th:first-child,td:first-child{text-align:left}</style>'+markup,encoding="utf-8")
         with sync_playwright() as p:
             browser=p.chromium.launch();page=browser.new_page(device_scale_factor=2)
             page.goto(temp.as_uri());page.evaluate("document.fonts.ready");page.locator("table").screenshot(path=str(dest));browser.close()
-        tables.append({"slide":slide,"id":tid,"source":locator,"cells":data,"asset":"assets/"+dest.name,"asset_sha256":sha(dest),"semantic_html":"assets/"+temp.name,"font_pt":13.5})
+        tables.append({"slide":slide,"id":tid,"source":locator,"cells":data,"asset":"assets/"+dest.name,"asset_sha256":sha(dest),"semantic_html":"assets/"+temp.name,"font_pt":19})
     theme=(SKILL/"references/academic-theme.css").read_text()
     css=theme+"""
-body{margin:0;font-family:Arial,sans-serif}
-.slide{width:1280px;height:720px;padding:42px 58px;display:flex;flex-direction:column}
-.head{height:62px;display:flex;align-items:center;border-bottom:2px solid #083f86;gap:16px}
-.slide-number{font-size:26px}.slide-title{font-size:36px;margin:0}
-.section{margin-left:auto;font-size:18px;color:#083f86}
-.body{display:flex;gap:36px;align-items:flex-start;padding-top:26px;flex:1;min-height:0}
-.copy{flex:1;min-width:0;font-size:32px;line-height:1.36}
-p{margin:0 0 26px}
-.fig{width:490px;max-height:490px;object-fit:contain}
-.math{display:block;max-width:100%;height:auto;max-height:95px;margin:0 auto 10px}
-.footer{border-top:1px solid #d8dee8;padding-top:10px;display:flex;justify-content:space-between;font-size:19px;color:#687386}
-.cover .head{height:auto;display:block;margin-top:100px;background:#083f86;border:0;padding:40px 30px;text-align:center}
-.cover .slide-title{color:#fff;font-size:56px}
-.cover .body{align-items:center;text-align:center;padding:30px 40px}
-.cover .copy{font-size:34px}
-.contents .head{justify-content:center;height:100px}
-.contents .slide-title{font-size:50px}
-.contents .body{padding:35px 60px}
-.contents .copy{font-size:36px}
-.contents p{margin:0 0 40px}
-.contents .chapter{color:#083f86;font-weight:bold;margin-right:24px}
-.side .copy{font-size:29px;line-height:1.32}
-.side p{margin-bottom:18px}
-.formula-page .copy{font-size:29px}
-.formula-page p{margin-bottom:16px}
-"""
-    html=['<!doctype html><html lang="en"><meta charset="utf-8"><style>'+css+'</style><body>']
+body{margin:0;font-family:FONT,sans-serif}
+.slide{width:1920px;height:1080px;padding:66px 90px;display:flex;flex-direction:column}
+.head{height:92px;display:flex;align-items:center;border-bottom:3px solid #083f86;gap:25px;flex:none}
+.slide-number{font-size:42px}.slide-title{font-size:54px;margin:0}
+.section{margin-left:auto;font-size:28px;color:#083f86}
+.body{display:flex;gap:48px;align-items:center;padding:35px 0;flex:1;min-height:0}
+.copy{flex:1;min-width:0;font-size:48px;line-height:1.4}
+p{margin:0 0 36px}p:last-child{margin-bottom:0}
+.fig{width:700px;height:auto;max-width:46%;max-height:730px;object-fit:contain;flex:none}
+.arch{width:auto;height:730px;max-width:46%;object-fit:contain}
+.math{display:block;max-width:100%;height:auto;margin:20px auto}
+.footer{border-top:2px solid #d8dee8;padding-top:15px;display:flex;justify-content:space-between;font-size:28px;color:#687386;flex:none}
+.cover .head{height:auto;display:block;margin-top:145px;background:#083f86;border:0;padding:64px 45px;text-align:center}
+.cover .slide-title{color:#fff;font-size:85px}
+.cover .body{align-items:center;text-align:center;padding:35px 60px}
+.cover .copy{font-size:52px}
+.contents .head{justify-content:center;height:145px}
+.contents .slide-title{font-size:76px}
+.contents .body{padding:55px 100px}
+.contents .copy{font-size:54px}
+.contents p{margin:0 0 64px}
+.contents .chapter{color:#083f86;font-weight:bold}
+.side .copy{font-size:40px;line-height:1.37}
+.side p{margin-bottom:28px}
+.formula-page .copy{font-size:40px;line-height:1.35}
+.formula-page p{margin-bottom:22px}
+.zh .copy{font-size:46px}
+.zh.side .copy,.zh.formula-page .copy{font-size:38px}
+.zh.contents .copy{font-size:54px}
+""".replace("FONT",font)
+    html=['<!doctype html><html lang="'+('zh-CN' if language=='zh' else 'en')+'"><meta charset="utf-8"><style>'+css+'</style><body>']
     expectations=[]
-    for i,(title,section,locator,paras) in enumerate(PAGES,1):
+    for i,(title,section,locator,paras) in enumerate(pages,1):
         h=escape
         kind="cover" if i==1 else "contents" if i==2 else "side" if i in (5,6,10,11) else "formula-page" if i in (7,8) else ""
-        html.append(f'<section class="slide {kind}" data-pptx-slide data-slide-id="s{i:02}"><header class="head">')
+        html.append(f'<section class="slide {kind} {language}" data-pptx-slide data-slide-id="s{i:02}"><header class="head">')
         if i in (1,2):
             html.append(f'<h1 class="slide-title">{h(title)}</h1>')
         else:
             html.append(f'<span class="slide-number">{i:02}</span><h1 class="slide-title">{h(title)}</h1><span class="section">{h(section)}</span>')
         html.append('</header><div class="body"><div class="copy">')
         for j,t in enumerate(paras,1):
-            prefix=f'<span class="chapter">{j:02}</span>' if i==2 else ""
-            html.append(f'<p data-source-id="s{i:02}-p{j}">{prefix}{h(t)}</p>')
+            prefix=f'<span class="chapter">{j:02}　</span>' if i==2 else ""
+            content=h(t)
+            if language=="zh":
+                for phrase,role in EMPHASIS_ZH.items():
+                    content=content.replace(h(phrase),f'<span class="emphasis-{role}">{h(phrase)}</span>')
+            html.append(f'<p data-source-id="s{i:02}-p{j}">{prefix}{content}</p>')
         equations=[e for e in formulas if e["slide"]==i]
         for e in equations:
-            html.append(f'<img class="math" data-equation-id="{e["id"]}" src="{e["asset"]}" alt="{h(e["latex"],quote=True)}">')
+            html.append(f'<img class="math" style="width:{e["preview_width_px"]}px" data-equation-id="{e["id"]}" src="{e["asset"]}" alt="{h(e["latex"],quote=True)}">')
         html.append('</div>')
         if i in (5,6):
             f=figures[i-5]
-            html.append(f'<img class="fig" data-source-id="fig-{i}" src="{f["asset"]}" alt="{h(f["source"])}">')
+            html.append(f'<img class="fig {"arch" if i==5 else ""}" data-source-id="fig-{i}" src="{f["asset"]}" alt="{h(f["source"])}">')
         for t in tables:
             if t["slide"]==i:
-                html.append(f'<img class="fig" data-source-id="{t["id"]}" src="{t["asset"]}" alt="{h(t["source"])}" style="width:440px">')
+                html.append(f'<img class="fig" data-source-id="{t["id"]}" src="{t["asset"]}" alt="{h(t["source"])}" style="width:690px">')
         html.append(f'</div><footer class="footer"><span>{h(locator)}</span><span>{i:02}</span></footer></section>')
         expectations.append({"text":[title,*paras],"equations":[e["id"] for e in equations]})
     html.append('</body></html>')
     (source/"deck.html").write_text("\n".join(html),encoding="utf-8")
-    manifest={"paper_url":"https://proceedings.neurips.cc/paper_files/paper/2017/file/3f5ee243547dee91fbd053c1c4a845aa-Paper.pdf","paper_sha256":sha(paper),"figures":figures,"equations":formulas,"tables":tables,"slides":expectations}
+    manifest={"language":language,"paper_url":"https://proceedings.neurips.cc/paper_files/paper/2017/file/3f5ee243547dee91fbd053c1c4a845aa-Paper.pdf","paper_sha256":sha(paper),"figures":figures,"equations":formulas,"tables":tables,"slides":expectations}
     (source/"manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2),encoding="utf-8")
     return manifest
 
-def run(converter,paper,katex,output):
+def run(converter,paper,katex,output,language='en'):
     output=Path(output).resolve();output.mkdir(parents=True,exist_ok=False)
-    source=output/"source";manifest=prepare(source,paper,katex)
+    source=output/"source";manifest=prepare(source,paper,katex,language)
     layout=check(source/"deck.html")
     (output/"layout.json").write_text(json.dumps(layout,ensure_ascii=False,indent=2))
     if layout["issues"]: raise RuntimeError("HTML layout failure: "+json.dumps(layout))
@@ -187,17 +200,21 @@ def run(converter,paper,katex,output):
         subprocess.run(["libreoffice","-env:UserInstallation="+Path(td).as_uri(),"--headless","--convert-to","pdf","--outdir",str(output),str(final)],check=True,timeout=180)
     pdf=output/(final.stem+".pdf")
     with fitz.open(pdf) as doc:
-        if len(doc)!=len(PAGES): raise AssertionError("Rendered page count mismatch")
+        if len(doc)!=len(manifest['slides']): raise AssertionError("Rendered page count mismatch")
         for i,page in enumerate(doc,1):
             page.get_pixmap(matrix=fitz.Matrix(1.2,1.2)).save(output/f"render-{i:02}.png")
+    rendered_text=inspect_rendered_text(pdf,manifest)
+    (output/"rendered-text.json").write_text(json.dumps(rendered_text,ensure_ascii=False,indent=2))
+    if rendered_text["issues"]:raise RuntimeError("Rendered text failure: "+json.dumps(rendered_text,ensure_ascii=False))
     visibility=check_rendered_math(final,pdf,manifest["equations"])
     (output/"formula-visibility.json").write_text(json.dumps(visibility,ensure_ascii=False,indent=2))
     if visibility["issues"]:raise RuntimeError("Rendered native formula visibility failure: "+json.dumps(visibility))
     # The strict style gate is not optional for release; keep artifacts on failure.
     if flat["issues"]: raise RuntimeError("Strict default theme failure; see report.json")
-    print(json.dumps({"status":"PASS_BASELINE_STRUCTURAL_AND_RENDER_ONLY","pages":len(PAGES),"equations":len(EQUATIONS),"original_figures":len(FIGURES),"formula_visibility":visibility["status"],"renderer":visibility["renderer"],"visual_review":"PENDING","native_tables":len(TABLES),"table_parity":"STRUCTURAL_COUNT_AND_CONTENT_ONLY"}))
+    print(json.dumps({"status":"PASS_BASELINE_STRUCTURAL_AND_RENDER_ONLY","language":language,"pages":len(manifest["slides"]),"equations":len(EQUATIONS),"original_figures":len(FIGURES),"rendered_text":rendered_text["status"],"formula_visibility":visibility["status"],"renderer":visibility["renderer"],"visual_review":"PENDING","native_tables":len(TABLES),"table_parity":"STRUCTURAL_COUNT_AND_CONTENT_ONLY"}))
 
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     for k in ("converter","paper","katex","output"):p.add_argument("--"+k,required=True)
-    a=p.parse_args();run(a.converter,a.paper,a.katex,a.output)
+    p.add_argument("--language",choices=("en","zh"),default="en")
+    a=p.parse_args();run(a.converter,a.paper,a.katex,a.output,a.language)

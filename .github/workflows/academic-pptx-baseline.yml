@@ -6,6 +6,8 @@ on:
       - 'skills/academic-paper-pptx/scripts/**'
       - 'tests/academic-paper-pptx/test_flat_and_table.py'
       - 'tests/academic-paper-pptx/run_attention_baseline.py'
+      - 'tests/academic-paper-pptx/attention_zh.py'
+      - 'skills/academic-paper-pptx/references/*.css'
       - 'tests/academic-paper-pptx/run_officecli_probe.py'
       - '.github/workflows/academic-pptx-baseline.yml'
   workflow_dispatch:
@@ -37,7 +39,7 @@ jobs:
         run: |
           python -m pip install -r requirements-ppt-integration.txt -r .tools/html-to-editable-pptx/requirements.txt pymupdf
           sudo apt-get update -qq
-          sudo apt-get install -y libreoffice-impress libreoffice-math poppler-utils fonts-liberation pandoc
+          sudo apt-get install -y libreoffice-impress libreoffice-math poppler-utils fonts-liberation fonts-noto-cjk pandoc
           npm install --prefix "$RUNNER_TEMP/katex" --no-audit --no-fund katex@0.16.22
       - uses: actions/cache@v4
         with:
@@ -53,6 +55,15 @@ jobs:
           python -m unittest discover -s tests/academic-paper-pptx -p test_flat_and_table.py
       - name: Full academic baseline
         run: python tests/academic-paper-pptx/run_attention_baseline.py --converter .tools/html-to-editable-pptx --paper "$RUNNER_TEMP/attention.pdf" --katex "$RUNNER_TEMP/katex/node_modules/katex" --output "$RUNNER_TEMP/attention-baseline"
+      - name: Full Chinese academic baseline
+        run: python tests/academic-paper-pptx/run_attention_baseline.py --converter .tools/html-to-editable-pptx --paper "$RUNNER_TEMP/attention.pdf" --katex "$RUNNER_TEMP/katex/node_modules/katex" --output "$RUNNER_TEMP/attention-zh" --language zh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: attention-zh-baseline
+          path: ${{ runner.temp }}/attention-zh
+          if-no-files-found: ignore
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         if: always()
         with:
