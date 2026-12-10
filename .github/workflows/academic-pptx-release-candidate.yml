@@ -1,0 +1,86 @@
+name: academic-pptx-release-candidate
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/releases/academic-paper-pptx-v4.0.0-rc.1.md'
+      - '.github/workflows/academic-pptx-release-candidate.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pptx-release-candidate
+  cancel-in-progress: true
+env:
+  SOURCE_SHA: 2129bf640affb492866c63f5cb9c101c3dea98bb
+  SKILL_TREE: 53fa73cc0717c2f81211e8f9a4b3ec64f00d778b
+  SKILL_VERSION: 4.0.0-rc.1
+jobs:
+  frozen-package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 2129bf640affb492866c63f5cb9c101c3dea98bb
+          persist-credentials: false
+      - name: Archive frozen canonical skill
+        run: |
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$(git rev-parse HEAD:skills/academic-paper-pptx)" = "$SKILL_TREE"
+          mkdir -p "$RUNNER_TEMP/release"
+          git archive --format=zip --output="$RUNNER_TEMP/release/academic-paper-pptx-$SKILL_VERSION.zip" HEAD skills/academic-paper-pptx
+          python - <<'PY'
+          from pathlib import Path
+          import os, hashlib, json, zipfile
+          root = Path(os.environ["RUNNER_TEMP"]) / "release"
+          archive = root / ("academic-paper-pptx-" + os.environ["SKILL_VERSION"] + ".zip")
+          prefix = "skills/academic-paper-pptx/"
+          with zipfile.ZipFile(archive) as z:
+              assert not z.testzip()
+              names = [n for n in z.namelist() if not n.endswith("/")]
+              assert len(names) == len(set(names)) and all(n.startswith(prefix) for n in names)
+              assert prefix + "SKILL.md" in names
+              assert prefix + "assets/tyut-logo.png" not in names
+              files = {n: hashlib.sha256(z.read(n)).hexdigest() for n in sorted(names)}
+              for n in names:
+                  assert z.read(n) == Path(n).read_bytes()
+          manifest = {
+              "version": os.environ["SKILL_VERSION"],
+              "source_commit": os.environ["SOURCE_SHA"],
+              "skill_tree": os.environ["SKILL_TREE"],
+              "status": "FROZEN_CANDIDATE_SOURCE_ONLY",
+              "archive_sha256": hashlib.sha256(archive.read_bytes()).hexdigest(),
+              "files": files,
+              "private_logo_bundled": False,
+          }
+          (root/"manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+          print("Frozen source files:", len(files))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: academic-paper-pptx-4.0.0-rc.1-source
+          path: ${{ runner.temp }}/release
+          retention-days: 30
+          if-no-files-found: error
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.22.0'
+      - name: Isolated Skills CLI install
+        env:
+          CI: 'true'
+          DISABLE_TELEMETRY: '1'
+          DO_NOT_TRACK: '1'
+        run: |
+          mkdir -p "$RUNNER_TEMP/skill-install" "$RUNNER_TEMP/skill-home"
+          cd "$RUNNER_TEMP/skill-install"
+          export HOME="$RUNNER_TEMP/skill-home"
+          npx --yes skills@1.10.1 add "$GITHUB_WORKSPACE" --skill academic-paper-pptx --agent claude-code --copy --yes --no-config --no-telemetry --no-lockfile --no-gitignore
+          installed=".claude/skills/academic-paper-pptx"
+          test -s "$installed/SKILL.md"
+          diff -r "$GITHUB_WORKSPACE/skills/academic-paper-pptx" "$installed"
+          test ! -e ".claude/skills/academic-paper-reading"
+          test ! -e ".agents/skills/academic-paper-reading"
+          python "$installed/scripts/prepare_default_logo.py" --help
+          python "$installed/scripts/qa_design.py" --help
+          echo "PASS_ISOLATED_SKILL_INSTALL_ONLY"

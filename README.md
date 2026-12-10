@@ -6,7 +6,7 @@ A collection of independent Agent Skills, starting with evidence-grounded academ
 
 | Skill | Status | Purpose |
 | --- | --- | --- |
-| [academic-paper-pptx](skills/academic-paper-pptx/SKILL.md) | Implemented workflow | Evidence-grounded, editable academic presentations |
+| [academic-paper-pptx](skills/academic-paper-pptx/SKILL.md) | V4.0.0-RC.1 frozen candidate | Evidence-grounded, editable academic presentations |
 | [academic-paper-reading](skills/academic-paper-reading/SKILL.md) | V1.1 lightweight preview; behavioral validation pending | Source-grounded, human-stepwise paper understanding and critical analysis |
 
 ## Installation
@@ -42,6 +42,8 @@ Installing a skill does not install or verify external conversion dependencies; 
 Source intake → method dependency reconstruction → original-figure-guided manual walkthrough → separate training and inference → evidence-based experimental and innovation analysis → retellable story. Default output is Chinese in chat; one self-contained SKILL.md, no mandatory parser or sibling skill. Missing evidence and unavailable figures must be disclosed. See the [evaluation protocol](tests/academic-paper-reading/README.md) and [accepted design](docs/proposals/academic-paper-reading.md).
 
 ## Academic paper presentations
+
+[V4.0.0-RC.1 candidate and release gates](docs/releases/academic-paper-pptx-v4.0.0-rc.1.md). The recorded source SHA is the candidate baseline; stable release and plugin synchronization are separate.
 
 **HTML-first (default delivery is HTML):** evidence ledger → natural pagination → semantic HTML/CSS → visual iteration with source fingerprints and page locks → explicit approval and freeze → editable PPTX conversion → structural and visual QA. Local helpers check approved source state and native OOXML content; see the skill for commands and limitations. The converter is pinned in the skill. Real conversion and LibreOffice rendering have passed for 12 English and 12 Chinese strict-design pages; OfficeCLI geometry, formula and table probes passed. The default design uses five semantic font sizes, fixed chrome, adaptive interiors and the original TYUT mark unless overridden. The public package requires the verified original asset locally. Standalone installation, private full branded conversion and PowerPoint desktop validation remain open; see the [acceptance record](tests/academic-paper-pptx/README.md).
 
