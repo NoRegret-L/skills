@@ -43,9 +43,9 @@ Source intake → method dependency reconstruction → original-figure-guided ma
 
 ## Academic paper presentations
 
-**HTML-first (default delivery is HTML):** evidence ledger → natural pagination → semantic HTML/CSS → visual iteration with source fingerprints and page locks → explicit approval and freeze → editable PPTX conversion → structural and visual QA. Local helpers check approved source state and native OOXML content; see the skill for commands and limitations. The converter is pinned in the skill. Real rendering and standalone installation smoke tests remain outstanding.
+**HTML-first (default delivery is HTML):** evidence ledger → natural pagination → semantic HTML/CSS → visual iteration with source fingerprints and page locks → explicit approval and freeze → editable PPTX conversion → structural and visual QA. Local helpers check approved source state and native OOXML content; see the skill for commands and limitations. The converter is pinned in the skill. Real conversion and LibreOffice rendering have passed for 12 English and 12 Chinese strict-design pages; OfficeCLI geometry, formula and table probes passed. The default design uses five semantic font sizes, fixed chrome, adaptive interiors and the original TYUT mark unless overridden. The public package requires the verified original asset locally. Standalone installation, private full branded conversion and PowerPoint desktop validation remain open; see the [acceptance record](tests/academic-paper-pptx/README.md).
 
-Existing-deck edits use OfficeCLI first, then guarded python-pptx fallback. The narrow geometry helper verifies scoped package changes; other native-direct operations and unsupported conversion features require independently verified tooling. If unavailable, report the limitation rather than claiming support or silently rasterizing slides.
+Existing-deck edits use OfficeCLI first, then guarded python-pptx fallback. Guarded geometry, equation and table helpers verify scoped package changes; broader native editing requires independent verification. If unavailable, report the limitation rather than claiming support or silently rasterizing slides.
 
 ## Principles
 
@@ -69,4 +69,4 @@ The default HTML-to-PPTX adapter targets [Hasasasa/html-to-editable-pptx](https:
 - [Roadmap](docs/roadmap.md)
 - [Agent contributor rules](AGENTS.md)
 
-CI checks repository architecture and README catalog consistency, validates all implemented skills against the Agent Skills specification, checks Python syntax, and runs PPT-specific policy checks for relevant pull requests and pushes to main. Full browser conversion and Office rendering remain separate integration checks requiring Chromium and/or Office/LibreOffice; fast CI does not certify rendering or native OfficeMath.
+CI checks repository architecture and README catalog consistency, validates all implemented skills against the Agent Skills specification, checks Python syntax, and runs PPT-specific policy checks for relevant pull requests and pushes to main. Browser/native integration and pinned real conversion/rendering run in separate path-filtered workflows; fast CI does not certify rendering or native OfficeMath.

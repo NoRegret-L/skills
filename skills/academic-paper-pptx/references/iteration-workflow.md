@@ -8,7 +8,7 @@ Keep an untouched original and a dedicated working source directory containing d
 
 ## Iteration
 
-1. Render the working deck in a browser at the actual slide size, inspect overflow, clipping, titles, citations, figures and formula layout. Run the strict design-system gate for the default academic theme. Record verified font/renderer identity and manual findings. Capture the reviewed source snapshot:
+1. Render the working deck in a browser at the actual slide size, inspect overflow, clipping, titles, citations, figures and formula layout. Run `python scripts/qa_html.py deck.html` and, for the default academic theme, `python scripts/qa_design.py html deck.html`. Record verified font/renderer identity and manual findings. Capture the reviewed source snapshot:
    `python scripts/deck_state.py capture path/to/source --out reviewed-v1.json`
 2. For each feedback round modify only authorized content. Compare before accepting changes:
    `python scripts/deck_state.py compare path/to/source --baseline reviewed-v1.json --lock slide-01`
@@ -21,9 +21,9 @@ Keep an untouched original and a dedicated working source directory containing d
    `python scripts/deck_state.py verify path/to/source --baseline frozen-v2.json`
    Nonzero means stop, review and obtain approval again. Export a separate copy of the frozen directory, leaving source and receipt intact.
 
-## Export and regression
+## Export boundary
 
-Use the pinned Hasasasa converter per SKILL.md; do not call during routine design rounds. It creates/reuses audited.html, so use a clean export workspace without stale audited copies. After conversion compare the actual audited HTML and assets with the frozen source; if content or visual changes occurred, return to iteration and obtain approval again. Use --only-slides only during converter audit repair when slide order, global styles, assets, and prior measurement caches are unchanged; perform a complete export/QA on final delivery. Do not disable preflight, structural verification or visual audit to make a failing run pass. A source receipt does not certify editable output.
+After freeze, follow [export and QA](export-qa.md) for the pinned converter and mandatory checks. Use --only-slides solely for converter audit repair when slide order, global styles, assets and previous measurement caches are unchanged; run a full final export.
 
 ## Limitations
 

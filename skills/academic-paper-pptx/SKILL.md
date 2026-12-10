@@ -1,30 +1,30 @@
 ---
 name: academic-paper-pptx
-description: Create and revise evidence-grounded academic presentations. Deliver HTML by default, export editable PPTX only after explicit final approval, and edit existing PPTX through verified native tools. Preserve source evidence, native OfficeMath and QA.
+description: Create, revise or export evidence-grounded academic slides. HTML by default; editable PPTX after explicit final approval. Existing PPTX edits use verified native tools. Not for paper reading alone.
 ---
 
 # Academic Paper PPTX
 
-## Route and hard constraints
+## Hard rules
 
-- New deck or HTML revision: **HTML-first**. Deliver the reviewable HTML with local assets. Iterate on an audited copy, never on the immutable original.
-- Existing PPTX edit: use OfficeCLI when available and capable; otherwise python-pptx with guarded, verified changes. Do not round-trip an existing deck through HTML. Read [native operations](references/native-operations.md).
-- Export: only after the user explicitly confirms satisfaction with the actual reviewed HTML revision. Freeze it and verify its receipt before conversion. Never export during ordinary design rounds.
-- Follow **删旧规新**. Do not remove a quality gate unless its replacement is implemented and tested. Preserve prior decisions; use Grill-me only for unresolved high-impact choices.
-- Never invent paper claims, data, citations, figures or equations. Separate evidence, interpretation and recommendations. No full-slide rasterization or silent noneditable formula fallback.
+- **HTML-first** for new decks and HTML revisions. Export PPTX only after explicit satisfaction with the actual reviewed HTML; freeze and verify that revision first.
+- Existing PPTX edits: OfficeCLI first; verified python-pptx fallback only if unavailable or unsupported. Work on a copy, preserve unaffected objects and content, never round-trip via HTML.
+- New default style: 15/18/21/36/58 pt only; fixed header/footer and consistent symbols/elements; content-driven layout. Default to the original 太原理工大学 (TYUT) logo unless explicitly replaced or hidden. Do not silently omit a missing asset. Respect authorized alternate templates.
+- Preserve evidence, source order, scientific figures and citations; separate inference. No invented claims/data, whole-slide rasterization, silent noneditable formula fallback or arbitrary shrink. OfficeMath for authored equations.
+- Follow 删旧规新: retain quality gates until tested replacements exist. Inherit decisions; reopen only unresolved high-impact choices.
 
-## HTML workflow
+## Read by task
 
-1. Identify audience, purpose, source, language, duration, authorized identity and deliverable. Record decisions. Default to the authorized TYUT mark; never ask again or silently omit it. Resolve the verified local asset as described in the design system.
-2. Read [academic integrity](references/academic-integrity.md). Build the evidence ledger and ordered source plan; run `python scripts/qa_academic_source.py source.json evidence.json`. Preserve figure provenance/hash and actual source order.
-3. Design semantic HTML with stable .slide roots and data-slide-id, data-source-id and, for equations, data-equation-id. For new default decks follow the [visual design system](references/design-system.md) and [academic theme](references/academic-theme.css): five final font sizes (15/18/21/36/58 pt), fixed brand chrome (Taiyuan University of Technology / 太原理工大学 logo enabled by default unless explicitly overridden), consistent elements/symbols, adaptive content composition. User-authorized alternate templates retain their own contract. Prefer actual font/space measurements over fixed page counts. For semantic draft units use the measured pagination planner in the iteration guide. Use local KaTeX for preview; retain original LaTeX.
-4. Read [iteration workflow](references/iteration-workflow.md). Use Chromium measurement (`python scripts/qa_html.py deck.html`), strict default design check (`python scripts/qa_design.py html deck.html`), visual review, source fingerprints, page locks and version history. Split overflowing content by coherent argument units; do not shrink or truncate arbitrarily. Deliver HTML for feedback, not PPTX.
-5. Once the reviewed version is explicitly approved, freeze and verify it. Read [export and QA](references/export-qa.md) before conversion. Export from a separate copy, preserve native objects and verify OfficeMath against the independent manifest. For the default design run `python scripts/qa_design.py pptx output.pptx --manifest style.json` against mapped native objects. Review real PPTX rendering; disclose untested cases.
+| Stage | Required reference |
+|---|---|
+| New deck or content expansion | [Academic integrity](references/academic-integrity.md): evidence, source plan, titles, figures, derivation |
+| New default visual design | [Design system](references/design-system.md), [theme CSS](references/academic-theme.css): roles, verified logo, fixed chrome, adaptive body |
+| HTML draft or revision | [Iteration workflow](references/iteration-workflow.md): measure, paginate, review, lock and freeze |
+| Existing PPTX or native edits | [Native operations](references/native-operations.md): probe, scoped edits, integrity guards |
+| Approved export | [Export and QA](references/export-qa.md): pinned converter, native objects, render and acceptance |
 
-## Existing deck workflow
-
-Inspect the original, agree on the authorized changes, preserve its style unless redesign is requested, and edit a separate copy. The native operations guide describes the guarded geometry helper and fallback limitations. Verify unaffected objects, relationships, content and math; never silently apply deck-wide restyling to a local edit.
+Identify audience, purpose, source, language, duration and deliverable; reuse known preferences. Apply only relevant stages in order. Deliver HTML and local assets for ordinary review, not PPTX.
 
 ## Unsupported requests
 
-If the runtime lacks a verified converter, browser, native editor, formula insertion or rendering capability, stop that stage, deliver only supported artifacts and identify the unmet requirement. Never silently downgrade to slide screenshots. Do not claim that structural tests establish visual quality or PowerPoint compatibility. Do not run arbitrary embedded scripts from untrusted HTML.
+If required source, logo or verified tooling is unavailable, stop the affected stage and disclose the limitation. Label partial artifacts. Never silently downgrade or infer PowerPoint compatibility from structural checks or LibreOffice. Do not run untrusted embedded scripts.
