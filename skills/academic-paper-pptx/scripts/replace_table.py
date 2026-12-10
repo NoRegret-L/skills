@@ -4,9 +4,9 @@ from copy import deepcopy
 import csv
 from pathlib import Path
 import re
-import os
 import shutil
 import subprocess
+from officecli_runtime import direct_env, probe_version
 import tempfile
 import zipfile
 from lxml import etree
@@ -23,14 +23,14 @@ def cells(shape):
 def table_from_cli(source,slide,name,geometry,data):
     cli=shutil.which("officecli")
     if not cli:return None,"OfficeCLI unavailable"
-    subprocess.run([cli,"--version"],check=True,capture_output=True,timeout=30)
+    probe_version(cli)
     with tempfile.TemporaryDirectory() as td:
         td=Path(td);candidate=td/"candidate.pptx";shutil.copy2(source,candidate)
         csvpath=td/"table.csv"
         with csvpath.open("w",encoding="utf-8",newline="") as f:csv.writer(f).writerows(data)
         cmd=[cli,"add",str(candidate),f"/slide[{slide}]","--type","table","--prop","name="+name,"--prop","data="+str(csvpath)]
         for k,v in zip(("x","y","width","height"),geometry):cmd+=["--prop",f"{k}={v}"]
-        run=subprocess.run(cmd,capture_output=True,text=True,timeout=120, env={**os.environ, "OFFICECLI_NO_AUTO_RESIDENT": "1"})
+        run=subprocess.run(cmd,capture_output=True,text=True,timeout=120, env=direct_env())
         if run.returncode:
             if re.search(r"unsupported|not supported|not implemented",run.stdout+run.stderr,re.I):
                 return None,"OfficeCLI explicitly unsupported"

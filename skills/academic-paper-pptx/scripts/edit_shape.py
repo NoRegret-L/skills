@@ -5,9 +5,9 @@ import json
 import math
 from pathlib import Path
 import re
-import os
 import shutil
 import subprocess
+from officecli_runtime import direct_env, probe_version
 import tempfile
 import zipfile
 from lxml import etree
@@ -78,14 +78,14 @@ def edit(source, output, slide, name, props):
         cli = shutil.which("officecli")
         writer, reason = "python-pptx", "OfficeCLI unavailable"
         if cli:
-            subprocess.run([cli, "--version"], check=True, timeout=30, capture_output=True)
+            probe_version(cli)
             if not re.fullmatch(r"[\w .-]+", name):
                 raise ValueError("Unsafe OfficeCLI selector; use a verified manual edit")
             shutil.copy2(source, candidate)
             cmd = [cli, "set", str(candidate), f"/slide[{slide}]/shape[@name={name}]"]
             for k, v in props.items():
                 cmd += ["--prop", f"{k}={v}in"]
-            run = subprocess.run(cmd, capture_output=True, text=True, timeout=120, env={**os.environ, "OFFICECLI_NO_AUTO_RESIDENT": "1"})
+            run = subprocess.run(cmd, capture_output=True, text=True, timeout=120, env=direct_env())
             if not run.returncode:
                 writer, reason = "OfficeCLI", None
             elif re.search(r"unsupported|not supported|not implemented", run.stderr+run.stdout, re.I):

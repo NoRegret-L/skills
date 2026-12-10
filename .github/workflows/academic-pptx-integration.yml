@@ -60,3 +60,4 @@ jobs:
           python -m unittest discover -s tests/academic-paper-pptx -p test_image_mapping.py
           python -m unittest discover -s tests/academic-paper-pptx -p test_flat_and_table.py
           python -m unittest discover -s tests/academic-paper-pptx -p test_design_system.py
+          python -m unittest discover -s tests/academic-paper-pptx -p test_officecli_runtime.py

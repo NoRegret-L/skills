@@ -4,12 +4,12 @@ import sys
 import tempfile
 import json
 import shutil
-import subprocess
 from pptx import Presentation
 from pptx.util import Inches
 from PIL import Image
 HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE.parents[1]/"skills/academic-paper-pptx/scripts"))
+from officecli_runtime import probe_version
 from edit_shape import edit
 from replace_equation import info,replace
 from replace_table import replace_table
@@ -17,7 +17,7 @@ from replace_table import replace_table
 def run():
     cli=shutil.which("officecli")
     if not cli:raise RuntimeError("OfficeCLI executable missing")
-    version=subprocess.check_output([cli,"--version"],text=True).strip()
+    version=probe_version(cli)
     with tempfile.TemporaryDirectory() as td:
         d=Path(td);a,b,c,e=[d/(x+".pptx") for x in "abce"]
         im=d/"preview.png";Image.new("RGB",(480,160),"white").save(im)

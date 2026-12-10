@@ -6,9 +6,9 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import re
-import os
 import shutil
 import subprocess
+from officecli_runtime import direct_env, probe_version
 import tempfile
 import zipfile
 from lxml import etree
@@ -42,7 +42,7 @@ def native_wrapper(source, slide, latex, size_pt, color, geometry):
     cli = shutil.which("officecli")
     reason = "OfficeCLI unavailable"
     if cli:
-        subprocess.run([cli,"--version"],check=True,capture_output=True,timeout=30)
+        probe_version(cli)
         with tempfile.TemporaryDirectory() as td:
             candidate = Path(td)/"candidate.pptx"
             shutil.copy2(source,candidate)
@@ -52,7 +52,7 @@ def native_wrapper(source, slide, latex, size_pt, color, geometry):
             cmd = [cli,"add",str(candidate),f"/slide[{slide}]","--type","equation","--prop","name="+name,"--prop","formula="+latex]
             for k,v in zip(("x","y","width","height"),geometry):
                 cmd += ["--prop", f"{k}={v/914400}in"]
-            run = subprocess.run(cmd,capture_output=True,text=True,timeout=120, env={**os.environ, "OFFICECLI_NO_AUTO_RESIDENT": "1"})
+            run = subprocess.run(cmd,capture_output=True,text=True,timeout=120, env=direct_env())
             if run.returncode == 0:
                 target = select(Presentation(str(candidate)).slides[slide-1],name)
                 nodes = list(target._element.iter("{%s}m"%A14))
