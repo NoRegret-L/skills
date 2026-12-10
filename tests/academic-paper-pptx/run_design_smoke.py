@@ -2,6 +2,8 @@
 """Real converter regression for default chrome and flexible content."""
 import argparse
 from html import escape
+from hashlib import sha256
+from PIL import Image,ImageDraw
 import json
 from pathlib import Path
 import sys
@@ -14,6 +16,8 @@ from qa_html import check
 from deck_state import capture,freeze,save_new
 from export_deck import export
 from replace_equation import fingerprint
+from map_converted_images import locate
+from restore_design_logo import restore
 from align_design_chrome import align
 from normalize_flat import normalize
 from qa_pptx_objects import inspect
@@ -29,12 +33,18 @@ PAGES=[
 
 def make_source(path):
     path.mkdir()
+    # Synthetic rectangular mark only: no private school artwork in public CI.
+    mark=Image.new("RGB",(240,160),"white")
+    draw=ImageDraw.Draw(mark);draw.rectangle((12,12,227,147),outline="#103A84",width=8)
+    draw.polygon([(72,118),(120,34),(168,118)],fill="#103A84")
+    mark.save(path/"fixture-logo.png")
     css=(SKILL/"references/academic-theme.css").read_text()
     html=['<!doctype html><html><meta charset="utf-8"><style>'+css+'</style><body>']
     for i,(labels,body) in enumerate(PAGES,1):
-        html.append(f'<section class="slide academic-page" data-pptx-slide data-layout="body" data-brand="none" data-slide-id="s{i}">')
+        html.append(f'<section class="slide academic-page" data-pptx-slide data-layout="body" data-brand="authorized" data-slide-id="s{i}">')
         for slot in SLOTS:
-            if slot=="logo":continue
+            if slot=="logo":
+                html.append('<img data-component="logo" src="fixture-logo.png" alt="Synthetic authorized CI mark">');continue
             if slot in labels:
                 klass=' class="slide-title"' if slot=="title" else ""
                 html.append(f'<div data-component="{slot}" data-style-role="{COMPONENT_ROLES[slot]}"{klass}>{escape(labels[slot])}</div>')
@@ -56,15 +66,16 @@ def fill(sh):
     try:return str(sh.fill.fore_color.rgb)
     except (AttributeError,ValueError,TypeError):return None
 
-def map_actual(deck):
+def map_actual(deck,logo_names,logo_sha):
     p=Presentation(str(deck));specs=[];expected=[]
     if len(p.slides)!=len(PAGES):raise ValueError("Unexpected number of slides")
-    for slide,(labels,body) in zip(p.slides,PAGES):
-        spec={"layout":"body","brand":"none","roles":{},"components":{},"fingerprints":{},"text":labels}
+    for i,(slide,(labels,body)) in enumerate(zip(p.slides,PAGES),1):
+        spec={"layout":"body","brand":"authorized","logo_sha256":logo_sha,"roles":{},"components":{},"fingerprints":{},"text":labels}
         def bind(slot,candidates):
             if len(candidates)!=1:raise ValueError(f"Ambiguous or missing {slot}: {[s.name for s in candidates]}")
             sh=candidates[0];spec["components"][slot]=sh.name;spec["fingerprints"][sh.name]=fingerprint(sh)
             if slot in COMPONENT_ROLES:spec["roles"][sh.name]=COMPONENT_ROLES[slot]
+        bind("logo",[s for s in slide.shapes if s.name==logo_names[i]])
         for slot,txt in labels.items():
             bind(slot,[s for s in slide.shapes if s.has_text_frame and s.text==txt and overlap(s,slot)])
         for slot,color in CHROME_FILL.items():
@@ -88,14 +99,24 @@ def run(converter,output):
         if report["issues"]:raise ValueError(json.dumps(report,ensure_ascii=False))
     receipt=output/"receipt.json";save_new(receipt,freeze(source,capture(source),"CI fixture only"))
     candidate=Path(export(source,receipt,converter,output/"export")["candidate"])
-    manifest,expected=map_actual(candidate)
+    measure=candidate.parent/"candidate_audit"/"_cache"/"measurements.json"
+    working=candidate.parent/"source";asset=source/"fixture-logo.png"
+    digest=sha256(asset.read_bytes()).hexdigest()
+    logo_names={};logo_report=[];current=candidate
+    for i in range(1,len(PAGES)+1):
+        m=locate(current,measure,working,i,"fixture-logo.png",digest)
+        out=output/f"logo-{i}.pptx"
+        logo_report.append(restore(current,out,i,m["name"],m["xml_sha256"],asset,digest))
+        logo_names[i]=m["name"];current=out
+    candidate=current
+    manifest,expected=map_actual(candidate,logo_names,digest)
     (output/"style.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2))
     aligned=output/"aligned.pptx";a=align(candidate,aligned,manifest)
     final=output/"final.pptx";normalize(aligned,final)
     design=pptx_check(final,manifest);native=inspect(final,expected,flat_style=True)
     pdf=render_pdf(final,output)
     rendered=inspect_rendered(pdf,expected)
-    result={"alignment":a,"design":design,"native":native,"rendered":rendered}
+    result={"logo_restoration":logo_report,"alignment":a,"design":design,"native":native,"rendered":rendered}
     (output/"report.json").write_text(json.dumps(result,ensure_ascii=False,indent=2))
     if any(r["issues"] for r in (design,native,rendered)):raise RuntimeError("Real design smoke failed: "+json.dumps(result,ensure_ascii=False))
     print(json.dumps({"status":"PASS_REAL_DESIGN_SMOKE_ONLY","slides":len(PAGES),"visual_review":"PENDING"}))
