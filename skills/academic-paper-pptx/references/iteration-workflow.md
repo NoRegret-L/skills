@@ -28,3 +28,13 @@ Use the pinned Hasasasa converter per SKILL.md; do not call during routine desig
 ## Limitations
 
 The source fingerprint detects changes, not semantic equivalence, and cannot prevent changes to remote resources or fonts. Keep resources local; inspect browser rendering and compare actual PPTX render separately. No browser editor, converter engine or model-trigger evaluation is implemented by this helper.
+
+## Measured natural pagination
+
+Use the optional .academic-page grid shell in academic-theme.css: header, direct .slide-body, footer. Put ordered, source-supported indivisible argument units (paragraphs, sentence groups, equation plus explanation, figure plus caption) as direct children of .slide-body with unique data-page-unit IDs. Do not use absolutely positioned units or slide-wide selectors that depend on sibling indices. Run:
+
+```bash
+python scripts/qa_html.py draft.html --plan-pagination
+```
+
+The planner clones each draft page with the actual computed header/body/footer geometry, inserts groups in source order, and starts a new page when the next group no longer fits. It returns ordered page groups, not an edited deck. A group that cannot fit by itself requires source-aware subdivision or a different layout; a failing plan must not be applied. Use the plan to author a separate working revision, stable new slide IDs and supported conclusion titles; remeasure the real final pages and manually review figures/overlap. No fixed word count or fill ratio. The planner does not infer semantics, split equations/figures, authenticate sources or certify layout after reauthoring.

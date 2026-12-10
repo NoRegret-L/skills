@@ -9,10 +9,10 @@ Run scripts/deck_state.py verify against the frozen receipt immediately before c
 ```bash
 git clone https://github.com/Hasasasa/html-to-editable-pptx.git .tools/html-to-editable-pptx
 git -C .tools/html-to-editable-pptx checkout --detach 17c1dbb76e958543dc2741a7d50ca374354f33b7
-python .tools/html-to-editable-pptx/convert.py path/to/export-copy/deck.html --out path/to/output/deck.pptx
+python scripts/export_deck.py path/to/source --receipt path/to/frozen.json --converter .tools/html-to-editable-pptx --workspace path/to/new-export
 ```
 
-Install dependencies and Chromium according to upstream documentation. Review supported CSS before layout. Text/simple geometry stay native; complex original research figures and unsupported local decorations may be images. Never rasterize a whole slide. Compare actual audited.html with approved source and return to review if changed. Do not disable upstream preflight or audits.
+Install dependencies and Chromium according to upstream documentation. The wrapper verifies the frozen source, pinned checkout and working copy, then checks the converter's effective audited HTML; the resulting candidate is not a delivery until QA passes. Preserve the workspace and audit artifacts. Review supported CSS before layout. Text/simple geometry stay native; complex original research figures and unsupported local decorations may be images. Never rasterize a whole slide. Compare actual audited.html with approved source and return to review if changed. Do not disable upstream preflight or audits.
 
 ## Equations
 

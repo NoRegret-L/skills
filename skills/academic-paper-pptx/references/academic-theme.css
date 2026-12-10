@@ -28,3 +28,11 @@ html, body {
 .term-highlight { background: var(--term-highlight); }
 .source-note { color: var(--muted); font-size: 9pt; }
 .slide, .slide * { box-shadow: none !important; text-shadow: none !important; }
+
+/* Opt-in academic header/body/footer shell; body is physically constrained. */
+.academic-page { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+.academic-page > .slide-header { display:flex; align-items:center; gap:0.16in; border-bottom:1px solid var(--academic-blue); }
+.slide-number { background:var(--academic-blue); color:white; font-weight:700; padding:0.06in 0.12in; }
+.slide-section { margin-left:auto; color:var(--muted); }
+.academic-page > .slide-body { min-width:0; min-height:0; overflow:hidden; display:flow-root; }
+.academic-page > .slide-footer { display:flex; justify-content:space-between; border-top:1px solid var(--rule); }
