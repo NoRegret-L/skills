@@ -49,5 +49,20 @@ class ObjectTests(unittest.TestCase):
         self.manifest["slides"]*=2
         self.assertEqual(qa.inspect(self.path,self.manifest)["status"],"FAIL")
 
+    def test_flat_style_requires_explicit_white_and_protected_effects(self):
+        self.fixture()
+        self.assertEqual(qa.inspect(self.path,self.manifest,flat_style=True)["status"],"FAIL")
+        with zipfile.ZipFile(self.path) as z:
+            parts={n:z.read(n) for n in z.namelist()}
+        part="ppt/slides/slide1.xml"
+        parts[part]=parts[part].replace(b"<p:cSld>",b'<p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>').replace(b"</p:nvSpPr>",b"</p:nvSpPr><p:spPr><a:effectLst/></p:spPr>")
+        with zipfile.ZipFile(self.path,"w") as z:
+            for n,data in parts.items(): z.writestr(n,data)
+        self.assertEqual(qa.inspect(self.path,self.manifest,flat_style=True)["status"],"PASS_STRUCTURAL_ONLY")
+        parts[part]=parts[part].replace(b"</p:spPr>",b'</p:spPr><p:style><a:effectRef idx="1"/></p:style>')
+        with zipfile.ZipFile(self.path,"w") as z:
+            for n,data in parts.items(): z.writestr(n,data)
+        self.assertEqual(qa.inspect(self.path,self.manifest,flat_style=True)["status"],"FAIL")
+
 if __name__=="__main__":
     unittest.main()

@@ -15,8 +15,8 @@ M="http://schemas.openxmlformats.org/officeDocument/2006/math"
 A14="http://schemas.microsoft.com/office/drawing/2010/main"
 def q(ns,name): return "{"+ns+"}"+name
 
-def inspect(path, manifest):
-    issues, pages = [], []
+def inspect(path, manifest, flat_style=False):
+    issues, pages, slide_parts = [], [], set()
     with zipfile.ZipFile(path) as z:
         names=set(z.namelist())
         if len(names)!=len(z.namelist()):
@@ -35,6 +35,7 @@ def inspect(path, manifest):
             part=target.lstrip("/") if target.startswith("/") else posixpath.normpath("ppt/"+target)
             if not part.startswith("ppt/slides/") or ".." in PurePosixPath(part).parts:
                 raise ValueError("Unexpected slide target")
+            slide_parts.add(part)
             root=ET.fromstring(z.read(part))
             expected=manifest["slides"][i] if i<len(manifest["slides"]) else {}
             native_text=" ".join(x.text or "" for x in root.iter(q(A,"t")))
@@ -63,20 +64,34 @@ def inspect(path, manifest):
         # Conservative policy: all explicit shadow/glow-style shadow elements in slides,
         # masters, layouts and themes are disallowed, even if a theme style is unused.
         for part in sorted(names):
-            if not part.endswith(".xml") or not part.startswith(("ppt/slides/","ppt/slideMasters/","ppt/slideLayouts/","ppt/theme/")):
+            if not part.endswith(".xml") or not part.startswith("ppt/"):
                 continue
             root=ET.fromstring(z.read(part))
             if any(x.tag in {q(A,"outerShdw"),q(A,"innerShdw"),q(A,"prstShdw")} for x in root.iter()):
                 issues.append("Shadow declaration: "+part)
+            if flat_style:
+                if any(x.get("idx")!="0" for x in root.iter(q(A,"effectRef"))):
+                    issues.append("Nonzero inherited effect reference: "+part)
+                if any(x.get("name","").lower()=="gray-body-panel" for x in root.iter(q(P,"cNvPr"))):
+                    issues.append("Gray body panel: "+part)
+                if part.startswith(("ppt/slides/","ppt/slideMasters/","ppt/slideLayouts/")):
+                    for x in root.iter():
+                        if x.tag in {q(P,"spPr"),q(P,"grpSpPr"),q(A,"spPr")} and not any(c.tag in {q(A,"effectLst"),q(A,"effectDag")} for c in x):
+                            issues.append("Unprotected shape effect inheritance: "+part)
+                if part in slide_parts:
+                    background=root.find("./"+q(P,"cSld")+"/"+q(P,"bg")+"/"+q(P,"bgPr")+"/"+q(A,"solidFill")+"/"+q(A,"srgbClr"))
+                    if background is None or background.get("val","").upper()!="FFFFFF":
+                        issues.append("No explicit white slide background: "+part)
     return {"status":"FAIL" if issues else "PASS_STRUCTURAL_ONLY","pages":pages,"issues":issues}
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("pptx")
     p.add_argument("--manifest",required=True)
+    p.add_argument("--flat-style",action="store_true",help="Strict V3.2 default white/no-inherited-effects gate")
     a=p.parse_args()
     try:
-        result=inspect(a.pptx,json.loads(Path(a.manifest).read_text(encoding="utf-8")))
+        result=inspect(a.pptx,json.loads(Path(a.manifest).read_text(encoding="utf-8")),a.flat_style)
     except (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError, zipfile.BadZipFile, ET.ParseError) as e:
         result={"status":"FAIL","issues":[str(e)]}
     print(json.dumps(result,ensure_ascii=False,indent=2))
