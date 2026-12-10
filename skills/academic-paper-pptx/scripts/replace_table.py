@@ -4,6 +4,7 @@ from copy import deepcopy
 import csv
 from pathlib import Path
 import re
+import os
 import shutil
 import subprocess
 import tempfile
@@ -29,7 +30,7 @@ def table_from_cli(source,slide,name,geometry,data):
         with csvpath.open("w",encoding="utf-8",newline="") as f:csv.writer(f).writerows(data)
         cmd=[cli,"add",str(candidate),f"/slide[{slide}]","--type","table","--prop","name="+name,"--prop","data="+str(csvpath)]
         for k,v in zip(("x","y","width","height"),geometry):cmd+=["--prop",f"{k}={v}"]
-        run=subprocess.run(cmd,capture_output=True,text=True,timeout=120)
+        run=subprocess.run(cmd,capture_output=True,text=True,timeout=120, env={**os.environ, "OFFICECLI_NO_AUTO_RESIDENT": "1"})
         if run.returncode:
             if re.search(r"unsupported|not supported|not implemented",run.stdout+run.stderr,re.I):
                 return None,"OfficeCLI explicitly unsupported"

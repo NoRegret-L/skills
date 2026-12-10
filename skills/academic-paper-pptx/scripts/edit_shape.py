@@ -5,6 +5,7 @@ import json
 import math
 from pathlib import Path
 import re
+import os
 import shutil
 import subprocess
 import tempfile
@@ -84,7 +85,7 @@ def edit(source, output, slide, name, props):
             cmd = [cli, "set", str(candidate), f"/slide[{slide}]/shape[@name={name}]"]
             for k, v in props.items():
                 cmd += ["--prop", f"{k}={v}in"]
-            run = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+            run = subprocess.run(cmd, capture_output=True, text=True, timeout=120, env={**os.environ, "OFFICECLI_NO_AUTO_RESIDENT": "1"})
             if not run.returncode:
                 writer, reason = "OfficeCLI", None
             elif re.search(r"unsupported|not supported|not implemented", run.stderr+run.stdout, re.I):

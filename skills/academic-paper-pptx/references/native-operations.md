@@ -13,3 +13,5 @@ It resolves the slide by presentation order, not filename numbering. With Office
 Do not infer general native editing support from this narrow helper. Additional operations require verified tooling and a scope-specific preservation audit.
 
 For equations use scripts/replace_equation.py inspect and replace (see export-qa.md). This is a narrow single-object replacement, not a general HTML math importer. Source semantics, approved styling, actual geometry and rendered math still require verification.
+
+Single-operation candidate mutations use the documented `OFFICECLI_NO_AUTO_RESIDENT=1` direct mode so a third-party reader sees the committed bytes immediately. Do not read the on-disk file after resident-mode mutation until explicit `save` or `close`. The first real v1.0.153 probe exposed stale-file readback in all three native adapters; a fresh probe must verify the direct-mode correction. Reference: https://github.com/iOfficeAI/OfficeCLI/wiki/command-save.
