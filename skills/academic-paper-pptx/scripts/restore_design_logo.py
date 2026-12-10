@@ -41,6 +41,8 @@ def restore(source,output,slide,name,expected_sha,asset,asset_sha):
         if im.format not in ("PNG","JPEG"):raise ValueError("Use original authorized PNG or JPEG")
         if im.getexif().get(274,1)!=1:raise ValueError("Normalize authorized image orientation before approval")
         size=im.size
+    # EXIF access may consume the stream; verify on a freshly opened image.
+    with Image.open(BytesIO(blob)) as im:
         im.verify()
     p=Presentation(str(source))
     if (p.slide_width,p.slide_height)!=(CANVAS["width_emu"],CANVAS["height_emu"]):raise ValueError("Wrong canvas")

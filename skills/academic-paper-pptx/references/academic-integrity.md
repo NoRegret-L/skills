@@ -10,7 +10,7 @@ The original academic-paper-officecli V3.7 policy is the source of these constra
 
 ## Visual contract
 
-Use the [academic visual design system](design-system.md) as the default visual contract: fixed type scale, brand chrome and element/symbol language, adaptive interior composition. Follow its authorization rules for logos and actual measured sizes. Microsoft YaHei is preferred when available; measure actual installed fonts. Keep evidence-backed semantic emphasis and original scientific colors. User-authorized alternate templates and local edits are not silently restyled.
+Use the [academic visual design system](design-system.md) as the default visual contract: fixed type scale, brand chrome and element/symbol language, adaptive interior composition. Default to the user-authorized original TYUT logo unless explicitly overridden; follow its verified-asset rules and actual measured sizes. Microsoft YaHei is preferred when available; measure actual installed fonts. Keep evidence-backed semantic emphasis and original scientific colors. User-authorized alternate templates and local edits are not silently restyled.
 
 ## Equations and native editing
 
