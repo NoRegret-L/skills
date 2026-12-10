@@ -5,6 +5,7 @@ on:
     paths:
       - 'skills/academic-paper-pptx/scripts/**'
       - 'tests/academic-paper-pptx/test_flat_and_table.py'
+      - 'tests/academic-paper-pptx/test_rendered_text.py'
       - 'tests/academic-paper-pptx/run_attention_baseline.py'
       - 'tests/academic-paper-pptx/attention_zh.py'
       - 'skills/academic-paper-pptx/references/*.css'
@@ -53,6 +54,7 @@ jobs:
         run: |
           python -m unittest discover -s tests/academic-paper-pptx -p test_image_mapping.py
           python -m unittest discover -s tests/academic-paper-pptx -p test_flat_and_table.py
+          python -m unittest discover -s tests/academic-paper-pptx -p test_rendered_text.py
       - name: Full academic baseline
         run: python tests/academic-paper-pptx/run_attention_baseline.py --converter .tools/html-to-editable-pptx --paper "$RUNNER_TEMP/attention.pdf" --katex "$RUNNER_TEMP/katex/node_modules/katex" --output "$RUNNER_TEMP/attention-baseline"
       - name: Full Chinese academic baseline

@@ -15,6 +15,28 @@ M="http://schemas.openxmlformats.org/officeDocument/2006/math"
 A14="http://schemas.microsoft.com/office/drawing/2010/main"
 def q(ns,name): return "{"+ns+"}"+name
 
+def native_text_blocks(root):
+    """Follow DrawingML paragraph/run boundaries; formatting is not whitespace.
+
+    Match within a single text body (including individual table cells), not
+    by concatenating independent shapes. Keep real run spaces and soft breaks.
+    """
+    blocks=[]
+    for body in root.iter():
+        if body.tag not in {q(P,"txBody"),q(A,"txBody")}:
+            continue
+        paras=[]
+        for para in body.findall(q(A,"p")):
+            pieces=[]
+            for child in para:
+                if child.tag in {q(A,"r"),q(A,"fld")}:
+                    pieces.append("".join(t.text or "" for t in child.findall(q(A,"t"))))
+                elif child.tag==q(A,"br"):
+                    pieces.append(" ")
+            paras.append("".join(pieces))
+        blocks.append(" ".join(paras))
+    return blocks
+
 def inspect(path, manifest, flat_style=False):
     issues, pages, slide_parts = [], [], set()
     with zipfile.ZipFile(path) as z:
@@ -38,7 +60,9 @@ def inspect(path, manifest, flat_style=False):
             slide_parts.add(part)
             root=ET.fromstring(z.read(part))
             expected=manifest["slides"][i] if i<len(manifest["slides"]) else {}
-            native_text=" ".join(x.text or "" for x in root.iter(q(A,"t")))
+            text_blocks=native_text_blocks(root)
+            native_text=" ".join(text_blocks)
+            normalized_blocks=[" ".join(block.split()) for block in text_blocks]
             formula_names=[]
             for shape in root.iter(q(P,"sp")):
                 cn=shape.find(".//"+q(P,"cNvPr"))
@@ -54,7 +78,7 @@ def inspect(path, manifest, flat_style=False):
                 issues.append("Native formula identity/count mismatch on slide "+str(i+1))
             # Required text snippets must occur as actual DrawingML text, not OCR/images.
             for snippet in expected.get("text",[]):
-                if not snippet.strip() or " ".join(snippet.split()) not in " ".join(native_text.split()):
+                if not snippet.strip() or not any(" ".join(snippet.split()) in block for block in normalized_blocks):
                     issues.append("Missing editable text on slide "+str(i+1)+": "+snippet)
             if not expected.get("text") and not want:
                 issues.append("No native content expectation on slide "+str(i+1))

@@ -32,6 +32,36 @@ class ObjectTests(unittest.TestCase):
         self.fixture()
         self.assertEqual(qa.inspect(self.path,self.manifest)["status"],"PASS_STRUCTURAL_ONLY")
 
+    def test_formatted_runs_preserve_real_word_boundaries(self):
+        self.fixture()
+        with zipfile.ZipFile(self.path) as z:
+            parts={n:z.read(n) for n in z.namelist()}
+        part="ppt/slides/slide1.xml"
+        before=b'<a:r><a:t>Evidence A</a:t></a:r>'
+        runs='<a:r><a:t>根因：</a:t></a:r><a:r><a:rPr b="1"/><a:t>注意力</a:t></a:r><a:r><a:t>机制。</a:t></a:r><a:br/><a:r><a:t>Evidence</a:t></a:r><a:r><a:t> A</a:t></a:r>'.encode()
+        parts[part]=parts[part].replace(before,runs)
+        def write():
+            with zipfile.ZipFile(self.path,"w") as z:
+                for n,data in parts.items():z.writestr(n,data)
+        write()
+        self.manifest["slides"][0]["text"]=["根因：注意力机制。","Evidence A"]
+        self.assertEqual(qa.inspect(self.path,self.manifest)["status"],"PASS_STRUCTURAL_ONLY")
+        self.manifest["slides"][0]["text"]=["EvidenceA"]
+        self.assertEqual(qa.inspect(self.path,self.manifest)["status"],"FAIL")
+        self.manifest["slides"][0]["text"]=["根因：注意力模型。"]
+        self.assertEqual(qa.inspect(self.path,self.manifest)["status"],"FAIL")
+
+    def test_unrelated_text_shapes_do_not_create_a_match(self):
+        self.fixture()
+        with zipfile.ZipFile(self.path) as z:
+            parts={n:z.read(n) for n in z.namelist()}
+        part="ppt/slides/slide1.xml"
+        parts[part]=parts[part].replace(b"Evidence A",b"Evidence").replace(
+            b"</p:spTree>",b"<p:sp><p:txBody><a:p><a:r><a:t>A</a:t></a:r></a:p></p:txBody></p:sp></p:spTree>")
+        with zipfile.ZipFile(self.path,"w") as z:
+            for n,data in parts.items():z.writestr(n,data)
+        self.assertEqual(qa.inspect(self.path,self.manifest)["status"],"FAIL")
+
     def test_fake_equation_fails(self):
         self.fixture(math=False)
         self.assertEqual(qa.inspect(self.path,self.manifest)["status"],"FAIL")
