@@ -1,7 +1,13 @@
 :root {
-  --deck-width: 13.333in;
-  --deck-height: 7.5in;
+  --deck-width: 1920px;
+  --deck-height: 1080px;
   --paper: #ffffff;
+  --brand-blue: #103A84;
+  --size-cover: 116px;
+  --size-title: 72px;
+  --size-body: 42px;
+  --size-secondary: 36px;
+  --size-meta: 30px;
   --ink: #20242b;
   --muted: #687386;
   --academic-blue: #083f86;
@@ -19,20 +25,57 @@ html, body {
 }
 .slide {
   position: relative; width: var(--deck-width); height: var(--deck-height);
-  overflow: hidden; background: var(--paper); padding: 0.48in 0.62in 0.46in;
+  overflow: hidden; background: var(--paper); padding: 66px 90px; font-size: var(--size-body);
 }
-.slide-title { color: #000000; font-weight: 700; }
+.slide-title { color: #000000; font-weight: 700; font-size: var(--size-title); }
 .emphasis-mechanism { color: var(--academic-blue); font-weight: 700; }
 .emphasis-result { color: var(--result-orange); font-weight: 700; }
 .emphasis-problem { color: var(--problem-red); font-weight: 700; }
 .term-highlight { background: var(--term-highlight); }
-.source-note { color: var(--muted); font-size: 9pt; }
+.source-note { color: var(--muted); font-size: var(--size-meta); }
 .slide, .slide * { box-shadow: none !important; text-shadow: none !important; }
 
-/* Opt-in academic header/body/footer shell; body is physically constrained. */
+/* Compatibility shell for historical fixtures; new default uses data-layout below. */
 .academic-page { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
 .academic-page > .slide-header { display:flex; align-items:center; gap:0.16in; border-bottom:1px solid var(--academic-blue); }
 .slide-number { background:var(--academic-blue); color:white; font-weight:700; padding:0.06in 0.12in; }
 .slide-section { margin-left:auto; color:var(--muted); }
 .academic-page > .slide-body { min-width:0; min-height:0; overflow:hidden; display:flow-root; }
 .academic-page > .slide-footer { display:flex; justify-content:space-between; border-top:1px solid var(--rule); }
+
+/* Shared semantic type scale. These px values target the pinned 1920x1080 converter. */
+[data-style-role="cover"] {font-size:var(--size-cover)}
+[data-style-role="title"] {font-size:var(--size-title);font-weight:700}
+[data-style-role="body"],[data-style-role="subheading"],[data-style-role="number"],[data-style-role="equation"] {font-size:var(--size-body)}
+[data-style-role="secondary"],[data-style-role="table"],[data-style-role="diagram"] {font-size:var(--size-secondary)}
+[data-style-role="section"],[data-style-role="caption"],[data-style-role="source"],[data-style-role="page"] {font-size:var(--size-meta)}
+[data-style-role="subheading"] {color:var(--academic-blue);font-weight:700}
+[data-style-role="caption"],[data-style-role="source"],[data-style-role="page"] {color:var(--muted)}
+/* The fixed chrome leaves one content area; it does not impose a grid inside it. */
+.slide[data-layout="body"] {padding:0}
+.slide[data-layout="body"] > [data-component] {position:absolute;margin:0;box-sizing:border-box}
+.slide[data-layout="body"] > [data-component="number"] {left:59px;top:36px;width:105px;height:91px}
+.slide[data-layout="body"] > [data-component="title"] {left:192px;top:36px;width:1308px;height:91px}
+.slide[data-layout="body"] > [data-component="section"] {left:1518px;top:36px;width:190px;height:91px}
+.slide[data-layout="body"] > [data-component="logo"] {left:1725px;top:28px;width:105px;height:104px}
+.slide[data-layout="body"] > [data-component="header_rule"] {left:190px;top:137px;width:1640px;height:3px}
+.slide[data-layout="body"] > [data-component="body"] {left:105px;top:156px;width:1710px;height:850px}
+.slide[data-layout="body"] > [data-component="footer_rule"] {left:102px;top:1022px;width:1728px;height:2px}
+.slide[data-layout="body"] > [data-component="source"] {left:105px;top:1030px;width:1635px;height:40px}
+.slide[data-layout="body"] > [data-component="page"] {left:1758px;top:1030px;width:72px;height:40px}
+.slide[data-layout="body"] > [data-component="number"] {display:flex;align-items:center;justify-content:center;background:var(--brand-blue);color:white;font-weight:700}
+.slide[data-layout="body"] > [data-component="title"] {display:flex;align-items:center;color:#000;font-weight:700;line-height:1.15;white-space:nowrap}
+.slide[data-layout="body"] > [data-component="section"] {display:flex;align-items:center;justify-content:flex-end;color:var(--academic-blue);font-weight:700;white-space:nowrap}
+.slide[data-layout="body"] > [data-component="logo"] {object-fit:contain;object-position:center}
+.slide[data-layout="body"] > [data-component="header_rule"] {background:var(--brand-blue)}
+.slide[data-layout="body"] > [data-component="footer_rule"] {background:var(--rule)}
+.slide[data-layout="body"] > [data-component="body"] {min-width:0;min-height:0;overflow:hidden;display:flow-root}
+.slide[data-layout="body"] > [data-component="source"],.slide[data-layout="body"] > [data-component="page"] {display:flex;align-items:center;white-space:nowrap}
+.slide[data-layout="body"] > [data-component="page"] {justify-content:flex-end}
+.academic-table {border-collapse:collapse;font-size:var(--size-secondary);color:var(--ink)}
+.academic-table th {background:var(--brand-blue);color:white;font-weight:700}
+.academic-table th,.academic-table td {border-bottom:2px solid var(--rule);padding:10px 16px;text-align:left}
+.academic-table tbody tr:nth-child(even) {background:#F1F5F9}
+.academic-node {border:2px solid var(--academic-blue);background:white;color:var(--academic-blue);font-size:var(--size-secondary);padding:12px 18px}
+.academic-arrow {color:var(--academic-blue);font-size:var(--size-secondary);font-weight:700}
+.academic-cover-band {background:var(--brand-blue);color:white}

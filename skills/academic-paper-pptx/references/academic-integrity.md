@@ -10,9 +10,7 @@ The original academic-paper-officecli V3.7 policy is the source of these constra
 
 ## Visual contract
 
-White 16:9, dense but readable academic layout, deep-blue two-digit body-page number block, black single-line conclusion title, section label at upper right, thin blue header rule, light-gray footer rule, precise source location at lower left and page number at lower right. Cover: blue title band; contents: numbered sections. Use an institutional logo only if the user supplies or authorizes the asset; preserve aspect ratio and respect explicit replacement/disable. Original V3.7 default TYUT logo is not included in the public skill; do not fetch an unverified substitute.
-
-Microsoft YaHei is preferred when available; measure actual installed fonts. Use the semantic CSS tokens: mechanism deep blue #083F86, result orange #C66A20, limitation red #C00000, defined term pale yellow #FFF4A8. Color only evidence-backed unique short phrases, not whole sentences/paragraphs; no gray body panels or shadows including inherited layers. Never alter scientific figure colors for decoration.
+Use the [academic visual design system](design-system.md) as the default visual contract: fixed type scale, brand chrome and element/symbol language, adaptive interior composition. Follow its authorization rules for logos and actual measured sizes. Microsoft YaHei is preferred when available; measure actual installed fonts. Keep evidence-backed semantic emphasis and original scientific colors. User-authorized alternate templates and local edits are not silently restyled.
 
 ## Equations and native editing
 

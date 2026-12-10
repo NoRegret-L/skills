@@ -8,7 +8,7 @@ Keep an untouched original and a dedicated working source directory containing d
 
 ## Iteration
 
-1. Render the working deck in a browser at the actual slide size, inspect overflow, clipping, titles, citations, figures and formula layout. Record verified font/renderer identity and manual findings. Capture the reviewed source snapshot:
+1. Render the working deck in a browser at the actual slide size, inspect overflow, clipping, titles, citations, figures and formula layout. Run the strict design-system gate for the default academic theme. Record verified font/renderer identity and manual findings. Capture the reviewed source snapshot:
    `python scripts/deck_state.py capture path/to/source --out reviewed-v1.json`
 2. For each feedback round modify only authorized content. Compare before accepting changes:
    `python scripts/deck_state.py compare path/to/source --baseline reviewed-v1.json --lock slide-01`
@@ -31,7 +31,7 @@ The source fingerprint detects changes, not semantic equivalence, and cannot pre
 
 ## Measured natural pagination
 
-Use the optional .academic-page grid shell in academic-theme.css: header, direct .slide-body, footer. Put ordered, source-supported indivisible argument units (paragraphs, sentence groups, equation plus explanation, figure plus caption) as direct children of .slide-body with unique data-page-unit IDs. Do not use absolutely positioned units or slide-wide selectors that depend on sibling indices. Run:
+Use the default design-system fixed chrome and direct .slide-body body slot for new academic decks; the historical .academic-page grid shell remains a compatibility option for other approved contracts. Put ordered, source-supported indivisible argument units (paragraphs, sentence groups, equation plus explanation, figure plus caption) as direct children of .slide-body with unique data-page-unit IDs. Do not use absolutely positioned units or slide-wide selectors that depend on sibling indices. Run:
 
 ```bash
 python scripts/qa_html.py draft.html --plan-pagination

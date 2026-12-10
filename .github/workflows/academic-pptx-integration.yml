@@ -5,6 +5,7 @@ on:
     paths:
       - 'skills/academic-paper-pptx/scripts/**'
       - 'skills/academic-paper-pptx/references/*.css'
+      - 'skills/academic-paper-pptx/references/design-tokens.json'
       - 'tests/academic-paper-pptx/**'
       - 'requirements-ppt-integration.txt'
       - '.github/workflows/academic-pptx-integration.yml'
@@ -13,6 +14,7 @@ on:
     paths:
       - 'skills/academic-paper-pptx/scripts/**'
       - 'skills/academic-paper-pptx/references/*.css'
+      - 'skills/academic-paper-pptx/references/design-tokens.json'
       - 'tests/academic-paper-pptx/**'
       - 'requirements-ppt-integration.txt'
       - '.github/workflows/academic-pptx-integration.yml'
@@ -57,3 +59,4 @@ jobs:
           python -m unittest discover -s tests/academic-paper-pptx -p test_replace_equation.py
           python -m unittest discover -s tests/academic-paper-pptx -p test_image_mapping.py
           python -m unittest discover -s tests/academic-paper-pptx -p test_flat_and_table.py
+          python -m unittest discover -s tests/academic-paper-pptx -p test_design_system.py

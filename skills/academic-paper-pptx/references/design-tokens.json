@@ -1,0 +1,92 @@
+{
+  "canvas": {
+    "width_px": 1920,
+    "height_px": 1080,
+    "width_emu": 12192000,
+    "height_emu": 6858000,
+    "emu_per_px": 6350,
+    "pptx_pt_per_px": 0.5
+  },
+  "font_pt": {
+    "cover": 58,
+    "title": 36,
+    "body": 21,
+    "subheading": 21,
+    "number": 21,
+    "equation": 21,
+    "secondary": 18,
+    "table": 18,
+    "diagram": 18,
+    "section": 15,
+    "caption": 15,
+    "source": 15,
+    "page": 15
+  },
+  "colors": {
+    "brand": "#103A84",
+    "mechanism": "#083F86",
+    "result": "#C66A20",
+    "limitation": "#C00000",
+    "term": "#FFF4A8",
+    "ink": "#20242B",
+    "muted": "#687386",
+    "rule": "#D8DEE8",
+    "paper": "#FFFFFF"
+  },
+  "slots": {
+    "number": [
+      59,
+      36,
+      105,
+      91
+    ],
+    "title": [
+      192,
+      36,
+      1308,
+      91
+    ],
+    "section": [
+      1518,
+      36,
+      190,
+      91
+    ],
+    "logo": [
+      1725,
+      28,
+      105,
+      104
+    ],
+    "header_rule": [
+      190,
+      137,
+      1640,
+      3
+    ],
+    "body": [
+      105,
+      156,
+      1710,
+      850
+    ],
+    "footer_rule": [
+      102,
+      1022,
+      1728,
+      2
+    ],
+    "source": [
+      105,
+      1030,
+      1635,
+      40
+    ],
+    "page": [
+      1758,
+      1030,
+      72,
+      40
+    ]
+  }
+}
