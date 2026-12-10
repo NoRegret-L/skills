@@ -47,7 +47,7 @@ jobs:
       - name: Ensure browser and OS dependencies
         run: python -m playwright install --with-deps chromium
       - name: Install native math dependency
-        run: sudo apt-get update -qq && sudo apt-get install -y pandoc
+        run: sudo apt-get update -qq && sudo apt-get install -y pandoc fonts-noto-cjk fontconfig
       - name: Native geometry and measured layout regression
         env:
           PPT_BROWSER_TEST: "1"

@@ -4,7 +4,71 @@ import argparse
 import json
 from pathlib import Path
 
+GEOMETRY = """function geometry(root) {
+  const issues = [];
+  const bounds = new Map();
+  const style = new Map();
+  function css(n) {
+    if (!style.has(n)) style.set(n,getComputedStyle(n));
+    return style.get(n);
+  }
+  function clip(n) {
+    if (!bounds.has(n)) {
+      const r=n.getBoundingClientRect(), c=css(n);
+      const x=n===root || c.overflowX!=='visible';
+      const y=n===root || c.overflowY!=='visible';
+      bounds.set(n,{x,y,left:r.left+parseFloat(c.borderLeftWidth),right:r.right-parseFloat(c.borderRightWidth),top:r.top+parseFloat(c.borderTopWidth),bottom:r.bottom-parseFloat(c.borderBottomWidth)});
+    }
+    return bounds.get(n);
+  }
+  function label(n) {
+    const marked=n.closest('[data-source-id],[data-equation-id],[data-page-unit]');
+    return marked ? marked.dataset.sourceId||marked.dataset.equationId||marked.dataset.pageUnit : n.tagName;
+  }
+  function check(rect,n,start) {
+    if(!rect.width||!rect.height)return;
+    for(let a=start;a&&root.contains(a);a=a.parentElement){
+      const b=clip(a);
+      if((b.x&&(rect.left<b.left||rect.right>b.right))||(b.y&&(rect.top<b.top||rect.bottom>b.bottom))){
+        issues.push('Content outside clipping boundary: '+label(n)+' in '+label(a));
+        return;
+      }
+    }
+  }
+  for(const n of root.querySelectorAll('*')){
+    if(n.ownerSVGElement||css(n).visibility==='hidden'||css(n).visibility==='collapse')continue;
+    // An unconstrained paragraph's line box is not a paint clipping boundary.
+    if(css(n).display!=='contents')for(const rect of n.getClientRects())check(rect,n,n.parentElement);
+  }
+  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+  for(let t=walker.nextNode();t;t=walker.nextNode()){
+    const n=t.parentElement;
+    if(!t.textContent.trim()||!n||n.ownerSVGElement||n.closest('script,style,svg')||css(n).visibility!=='visible')continue;
+    const range=document.createRange();range.selectNodeContents(t);
+    for(const rect of range.getClientRects()){
+      check(rect,n,n);
+      // Text must fit the allocated marked block horizontally, even when
+      // visible overflow would allow it to paint into an adjacent column.
+      const marked=n.closest('[data-source-id],.slide-title,[data-page-unit]');
+      if(marked&&root.contains(marked)&&css(marked).display!=='inline'){
+        const r=marked.getBoundingClientRect();
+        if(rect.width&&rect.height&&(rect.left<r.left||rect.right>r.right))issues.push('Text outside allocated width: '+label(marked));
+      }
+    }
+  }
+  // Rounded CSSOM scroll dimensions remain conservative diagnostics for
+  // actual clipping containers (including pseudo-content and scrollbars),
+  // not for normal visible text flow.
+  for(const n of [root,...root.querySelectorAll('*')]){
+    if(n.ownerSVGElement)continue;
+    const b=clip(n);
+    if((b.x&&n.clientWidth&&n.scrollWidth>n.clientWidth)||(b.y&&n.clientHeight&&n.scrollHeight>n.clientHeight))issues.push('Clipping container scroll overflow: '+label(n));
+  }
+  return [...new Set(issues)];
+}"""
+
 MEASURE = """() => {
+""" + GEOMETRY + """
   const slides = [...document.querySelectorAll('.slide')];
   const ids = new Set(), issues = [], pages = [];
   if (!slides.length) issues.push('No slide roots');
@@ -15,16 +79,14 @@ MEASURE = """() => {
     if (s.parentElement.closest('.slide')) issues.push('Nested slide: '+id);
     const r = s.getBoundingClientRect();
     if (!r.width || !r.height) issues.push('Hidden or zero-size slide: '+id);
-    if (s.scrollWidth > s.clientWidth || s.scrollHeight > s.clientHeight)
-      issues.push('Slide overflow: '+id);
+    for (const issue of geometry(s)) issues.push(id+': '+issue);
     for (const node of s.querySelectorAll('[data-source-id], [data-equation-id], .slide-title, img, table')) {
       const b = node.getBoundingClientRect();
       if (!b.width || !b.height) issues.push('Invisible content: '+id);
       if (b.left < r.left || b.top < r.top || b.right > r.right || b.bottom > r.bottom)
         issues.push('Content outside slide: '+id+' '+(node.dataset.sourceId || node.tagName));
-      if (node.clientWidth && node.scrollWidth > node.clientWidth ||
-          node.clientHeight && node.scrollHeight > node.clientHeight)
-        issues.push('Content overflow: '+id+' '+(node.dataset.sourceId || node.tagName));
+      if (getComputedStyle(node).visibility !== 'visible')
+        issues.push('Hidden content: '+id);
       if (node.tagName === 'IMG' && (!node.complete || !node.naturalWidth))
         issues.push('Broken image: '+id);
       if (node.classList.contains('slide-title')) {
@@ -40,6 +102,7 @@ MEASURE = """() => {
 }"""
 
 PLAN = """() => {
+""" + GEOMETRY + """
   const plans = [], issues = [];
   for (const slide of document.querySelectorAll('.slide')) {
     const id = slide.dataset.slideId;
@@ -60,7 +123,7 @@ PLAN = """() => {
         const b = target.getBoundingClientRect(), s = clone.getBoundingClientRect();
         return b.width===capacity.width && b.height===capacity.height && b.width>0 && b.height>0 &&
           b.left>=s.left && b.top>=s.top && b.right<=s.right && b.bottom<=s.bottom &&
-          target.scrollWidth<=target.clientWidth && target.scrollHeight<=target.clientHeight &&
+          geometry(target).length===0 &&
           [...target.children].every(u=>{const r=u.getBoundingClientRect();return r.left>=b.left && r.top>=b.top && r.right<=b.right && r.bottom<=b.bottom;});
       }
       if (!fits()) { issues.push('Body must have constrained space: '+id); continue; }
