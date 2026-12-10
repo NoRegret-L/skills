@@ -8,6 +8,7 @@ A collection of independent Agent Skills, starting with evidence-grounded academ
 | --- | --- | --- |
 | [academic-paper-pptx](skills/academic-paper-pptx/SKILL.md) | V4.0.0-RC.1 frozen candidate | Evidence-grounded, editable academic presentations |
 | [academic-paper-reading](skills/academic-paper-reading/SKILL.md) | V1.1 lightweight preview; behavioral validation pending | Source-grounded, human-stepwise paper understanding and critical analysis |
+| [scientific-architecture-diagram](skills/scientific-architecture-diagram/SKILL.md) | V1.0 preview; behavioral validation pending | HTML-first, source-grounded scientific diagrams across disciplines |
 
 ## Installation
 
@@ -40,6 +41,10 @@ Installing a skill does not install or verify external conversion dependencies; 
 ## Academic paper reading
 
 Source intake → method dependency reconstruction → original-figure-guided manual walkthrough → separate training and inference → evidence-based experimental and innovation analysis → retellable story. Default output is Chinese in chat; one self-contained SKILL.md, no mandatory parser or sibling skill. Missing evidence and unavailable figures must be disclosed. See the [evaluation protocol](tests/academic-paper-reading/README.md) and [accepted design](docs/proposals/academic-paper-reading.md).
+
+## Scientific architecture diagrams
+
+Source-grounded structure → adaptive visual design → editable HTML/SVG → LaTeX rendering → visual and scientific checks. Install independently with `npx skills add NoRegret-L/skills --skill scientific-architecture-diagram`. See the [acceptance protocol](tests/scientific-architecture-diagram/README.md). Preview status: independent behavior and installation validation pending.
 
 ## Academic paper presentations
 
