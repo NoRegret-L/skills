@@ -12,6 +12,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlparse
 from pptx import Presentation
 from replace_equation import info, replace
+from replace_table import replace_table
 
 def digest(path):
     return sha256(Path(path).read_bytes()).hexdigest()
@@ -66,3 +67,15 @@ if __name__=="__main__":
     deck,report=convert_math(a.pptx,a.measurement,a.source_dir,
                             json.loads(Path(a.manifest).read_text()),a.workspace)
     print(json.dumps({"output":str(deck),"mapping":report},ensure_ascii=False,indent=2))
+
+
+def convert_tables(pptx, measurement, source_dir, manifest, workspace):
+    workspace=Path(workspace);workspace.mkdir(parents=True,exist_ok=False)
+    current=Path(pptx);report=[]
+    for i,t in enumerate(manifest.get("tables",[]),1):
+        m=locate(current,measurement,source_dir,t["slide"],t["asset"],t["asset_sha256"])
+        output=workspace/f"table-{i:02}.pptx"
+        result=replace_table(current,output,t["slide"],m["name"],m["xml_sha256"],t["id"],
+                             t["cells"],t["font_pt"],t["source"])
+        report.append({"mapping":m,"replacement":result});current=output
+    return current,report

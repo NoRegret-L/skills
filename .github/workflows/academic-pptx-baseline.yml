@@ -3,7 +3,8 @@ on:
   push:
     branches: [main]
     paths:
-      - 'skills/academic-paper-pptx/scripts/map_converted_images.py'
+      - 'skills/academic-paper-pptx/scripts/**'
+      - 'tests/academic-paper-pptx/test_flat_and_table.py'
       - 'tests/academic-paper-pptx/run_attention_baseline.py'
       - '.github/workflows/academic-pptx-baseline.yml'
   workflow_dispatch:
@@ -46,7 +47,9 @@ jobs:
       - name: Official paper
         run: curl --fail --location --retry 3 'https://proceedings.neurips.cc/paper_files/paper/2017/file/3f5ee243547dee91fbd053c1c4a845aa-Paper.pdf' -o "$RUNNER_TEMP/attention.pdf"
       - name: Image binding regression
-        run: python -m unittest discover -s tests/academic-paper-pptx -p test_image_mapping.py
+        run: |
+          python -m unittest discover -s tests/academic-paper-pptx -p test_image_mapping.py
+          python -m unittest discover -s tests/academic-paper-pptx -p test_flat_and_table.py
       - name: Full academic baseline
         run: python tests/academic-paper-pptx/run_attention_baseline.py --converter .tools/html-to-editable-pptx --paper "$RUNNER_TEMP/attention.pdf" --katex "$RUNNER_TEMP/katex/node_modules/katex" --output "$RUNNER_TEMP/attention-baseline"
       - uses: actions/upload-artifact@v4

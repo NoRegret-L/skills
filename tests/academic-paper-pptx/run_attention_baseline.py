@@ -21,7 +21,9 @@ sys.path.insert(0,str(SKILL/"scripts"))
 from deck_state import capture, freeze, save_new
 from export_deck import export
 from qa_html import check
-from map_converted_images import locate,convert_math
+from map_converted_images import locate,convert_math,convert_tables
+from normalize_flat import normalize
+from replace_table import cells
 from qa_pptx_objects import inspect
 
 # Formal NeurIPS 2017 version, not revised arXiv. Coordinates normalized from
@@ -33,6 +35,12 @@ EQUATIONS=[
  (7,"eq-multihead",r"\operatorname{MultiHead}(Q,K,V)=\operatorname{Concat}(\operatorname{head}_1,\ldots,\operatorname{head}_h)W^O","§3.2.2, unnumbered"),
  (8,"eq-sine",r"PE_{(pos,2i)}=\sin\left(\frac{pos}{10000^{2i/d_{\mathrm{model}}}}\right)","§3.5, unnumbered"),
  (8,"eq-cosine",r"PE_{(pos,2i+1)}=\cos\left(\frac{pos}{10000^{2i/d_{\mathrm{model}}}}\right)","§3.5, unnumbered"),
+]
+TABLES=[
+ (10,"tbl-translation","§6.1 Table 2, selected Transformer rows",
+  [["Model","EN–DE","EN–FR"],["Base","27.3","38.1"],["Big","28.4","41.0"]]),
+ (11,"tbl-ablation","§6.2 Table 3, selected head and position rows (dev BLEU)",
+  [["Variant","BLEU"],["1 head","24.9"],["4 heads","25.5"],["8 heads (base)","25.8"],["16 heads","25.8"],["32 heads","25.4"],["Learned positions","25.7"]]),
 ]
 PAGES=[
  ("Attention Is All You Need","Overview","Abstract, NeurIPS 2017",["Vaswani et al. | Neural Information Processing Systems 2017","Research question: can attention replace sequence-aligned recurrence and convolution?"]),
@@ -79,6 +87,17 @@ def prepare(source,paper,katex):
             browser.close()
         temp.unlink()
         formulas.append({"slide":slide,"id":eid,"latex":latex,"source":locator,"asset":"assets/"+dest.name,"asset_sha256":sha(dest),"size_pt":24,"color":"000000"})
+    tables=[]
+    for slide,tid,locator,data in TABLES:
+        # Retain semantic HTML separately as an editable table source; the
+        # single preview image is a deterministic bridge to a native PPTX table.
+        temp=assets/(tid+".html");dest=assets/(tid+".png")
+        markup='<table>'+''.join('<tr>'+''.join(f'<{"th" if i==0 else "td"}>{escape(v)}</{"th" if i==0 else "td"}>' for v in row)+'</tr>' for i,row in enumerate(data))+'</table>'
+        temp.write_text('<!doctype html><style>body{margin:0;background:white;font:18px Arial}table{border-collapse:collapse;width:440px;table-layout:fixed}th,td{padding:8px;border-bottom:1px solid #d8dee8;text-align:center}th{color:#083f86}th:first-child,td:first-child{text-align:left}</style>'+markup,encoding="utf-8")
+        with sync_playwright() as p:
+            browser=p.chromium.launch();page=browser.new_page(device_scale_factor=2)
+            page.goto(temp.as_uri());page.evaluate("document.fonts.ready");page.locator("table").screenshot(path=str(dest));browser.close()
+        tables.append({"slide":slide,"id":tid,"source":locator,"cells":data,"asset":"assets/"+dest.name,"asset_sha256":sha(dest),"semantic_html":"assets/"+temp.name,"font_pt":13.5})
     theme=(SKILL/"references/academic-theme.css").read_text()
     css=theme+"""
 body{margin:0;font-family:Arial,sans-serif}
@@ -107,11 +126,14 @@ p{margin:0 0 22px}
         if i in (5,6):
             f=figures[i-5]
             html.append(f'<img class="fig" data-source-id="fig-{i}" src="{f["asset"]}" alt="{h(f["source"])}">')
+        for t in tables:
+            if t["slide"]==i:
+                html.append(f'<img class="fig" data-source-id="{t["id"]}" src="{t["asset"]}" alt="{h(t["source"])}" style="width:440px">')
         html.append(f'</div><footer class="footer"><span>{h(locator)}</span><span>{i:02}</span></footer></section>')
         expectations.append({"text":[title,*paras],"equations":[e["id"] for e in equations]})
     html.append('</body></html>')
     (source/"deck.html").write_text("\n".join(html),encoding="utf-8")
-    manifest={"paper_url":"https://proceedings.neurips.cc/paper_files/paper/2017/file/3f5ee243547dee91fbd053c1c4a845aa-Paper.pdf","paper_sha256":sha(paper),"figures":figures,"equations":formulas,"slides":expectations}
+    manifest={"paper_url":"https://proceedings.neurips.cc/paper_files/paper/2017/file/3f5ee243547dee91fbd053c1c4a845aa-Paper.pdf","paper_sha256":sha(paper),"figures":figures,"equations":formulas,"tables":tables,"slides":expectations}
     (source/"manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2),encoding="utf-8")
     return manifest
 
@@ -126,11 +148,19 @@ def run(converter,paper,katex,output):
     measure=candidate.parent/"candidate_audit"/"_cache"/"measurements.json"
     working=candidate.parent/"source"
     final,math_report=convert_math(candidate,measure,working,manifest,output/"math")
+    final,table_report=convert_tables(final,measure,working,manifest,output/"tables")
+    normalized=output/"attention-final.pptx"
+    flat_report=normalize(final,normalized);final=normalized
     figure_report=[locate(final,measure,working,i,f["asset"],f["asset_sha256"]) for i,f in zip((5,6),manifest["figures"])]
     result=inspect(final,manifest)
     flat=inspect(final,manifest,flat_style=True)
-    (output/"report.json").write_text(json.dumps({"math":math_report,"figures":figure_report,"structural":result,"flat_style":flat,"historical_v3_2":{"slides":12,"native_equations":4,"native_tables":2,"source_bitmaps":0},"new":{"slides":len(Presentation(str(final)).slides),"native_equations":4,"native_tables":sum(s.has_table for slide in Presentation(str(final)).slides for s in slide.shapes),"source_figures":2}},ensure_ascii=False,indent=2))
+    (output/"report.json").write_text(json.dumps({"math":math_report,"tables":table_report,"flat_normalization":flat_report,"figures":figure_report,"structural":result,"flat_style":flat,"historical_v3_2":{"slides":12,"native_equations":4,"native_tables":2,"source_bitmaps":0},"new":{"slides":len(Presentation(str(final)).slides),"native_equations":4,"native_tables":sum(s.has_table for slide in Presentation(str(final)).slides for s in slide.shapes),"source_figures":2}},ensure_ascii=False,indent=2))
     if result["issues"]: raise RuntimeError("PPTX structure failure: "+json.dumps(result))
+    prs=Presentation(str(final))
+    for t in manifest["tables"]:
+        found=[s for s in prs.slides[t["slide"]-1].shapes if s.name==t["id"] and s.has_table]
+        if len(found)!=1 or cells(found[0])!=t["cells"]:raise ValueError("Table parity failure")
+    if sum(s.has_table for sl in prs.slides for s in sl.shapes)!=len(TABLES):raise ValueError("Unexpected table count")
     with tempfile.TemporaryDirectory() as td:
         subprocess.run(["libreoffice","-env:UserInstallation="+Path(td).as_uri(),"--headless","--convert-to","pdf","--outdir",str(output),str(final)],check=True,timeout=180)
     pdf=output/(final.stem+".pdf")
@@ -140,7 +170,7 @@ def run(converter,paper,katex,output):
             page.get_pixmap(matrix=fitz.Matrix(1.2,1.2)).save(output/f"render-{i:02}.png")
     # The strict style gate is not optional for release; keep artifacts on failure.
     if flat["issues"]: raise RuntimeError("Strict default theme failure; see report.json")
-    print(json.dumps({"status":"PASS_BASELINE_STRUCTURAL_AND_RENDER_ONLY","pages":len(PAGES),"equations":len(EQUATIONS),"original_figures":len(FIGURES),"visual_review":"PENDING","table_parity":"PENDING"}))
+    print(json.dumps({"status":"PASS_BASELINE_STRUCTURAL_AND_RENDER_ONLY","pages":len(PAGES),"equations":len(EQUATIONS),"original_figures":len(FIGURES),"visual_review":"PENDING","native_tables":len(TABLES),"table_parity":"STRUCTURAL_COUNT_AND_CONTENT_ONLY"}))
 
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)

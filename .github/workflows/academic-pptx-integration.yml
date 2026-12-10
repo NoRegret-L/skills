@@ -55,3 +55,5 @@ jobs:
           python -m unittest discover -s tests/academic-paper-pptx -p test_edit_shape.py
           python -m unittest discover -s tests/academic-paper-pptx -p test_html_integration.py
           python -m unittest discover -s tests/academic-paper-pptx -p test_replace_equation.py
+          python -m unittest discover -s tests/academic-paper-pptx -p test_image_mapping.py
+          python -m unittest discover -s tests/academic-paper-pptx -p test_flat_and_table.py
