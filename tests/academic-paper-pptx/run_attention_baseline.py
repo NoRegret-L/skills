@@ -1,0 +1,148 @@
+#!/usr/bin/env python3
+"""Complete representative Attention narrative; real conversion + OMML mapping.
+Not a claim of visual parity; inspect every rendered page before release.
+"""
+import argparse
+from hashlib import sha256
+from html import escape
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import fitz
+from playwright.sync_api import sync_playwright
+from pptx import Presentation
+
+HERE=Path(__file__).resolve().parent
+SKILL=HERE.parents[1]/"skills/academic-paper-pptx"
+sys.path.insert(0,str(SKILL/"scripts"))
+from deck_state import capture, freeze, save_new
+from export_deck import export
+from qa_html import check
+from map_converted_images import locate,convert_math
+from qa_pptx_objects import inspect
+
+# Formal NeurIPS 2017 version, not revised arXiv. Coordinates normalized from
+# the original page image, preserving diagram and labels; caption is separately cited.
+FIGURES=[("architecture",2,(0.30,0.085,0.70,0.505),"Figure 1, p.3"),
+         ("attention",3,(0.23,0.08,0.78,0.32),"Figure 2, p.4")]
+EQUATIONS=[
+ (6,"eq-attention",r"\operatorname{Attention}(Q,K,V)=\operatorname{softmax}\left(\frac{QK^\top}{\sqrt{d_k}}\right)V","§3.2.1 Eq. (1)"),
+ (7,"eq-multihead",r"\operatorname{MultiHead}(Q,K,V)=\operatorname{Concat}(\operatorname{head}_1,\ldots,\operatorname{head}_h)W^O","§3.2.2, unnumbered"),
+ (8,"eq-sine",r"PE_{(pos,2i)}=\sin\left(\frac{pos}{10000^{2i/d_{\mathrm{model}}}}\right)","§3.5, unnumbered"),
+ (8,"eq-cosine",r"PE_{(pos,2i+1)}=\cos\left(\frac{pos}{10000^{2i/d_{\mathrm{model}}}}\right)","§3.5, unnumbered"),
+]
+PAGES=[
+ ("Attention Is All You Need","Overview","Abstract, NeurIPS 2017",["Vaswani et al. | Neural Information Processing Systems 2017","Research question: can attention replace sequence-aligned recurrence and convolution?"]),
+ ("Presentation outline","Overview","Sections 1–6",["Motivation and architectural hypothesis","Encoder–decoder architecture and attention mechanisms","Position representation, training and evaluation","Results, ablation and limitations"]),
+ ("Recurrence constrains parallel computation","Motivation","§1–2",["A recurrent state depends on the preceding state, restricting training parallelism across positions.","Convolutional paths between distant tokens grow with distance or depth.","The proposed alternative uses attention for direct interactions among positions."]),
+ ("Attention connects distant positions directly","Method","§3, §4 and Table 1",["The encoder computes representations in parallel; the decoder predicts output tokens autoregressively.","Self-attention needs one sequential operation per layer and a constant maximum path length.","Full self-attention has quadratic dependence on sequence length; this is a cost, not a universal speedup."]),
+ ("The encoder and decoder use stacked attention","Method","§3.1, Figure 1",["Both stacks contain six layers in the base configuration.","Encoder layers combine self-attention and position-wise feed-forward networks.","Decoder layers add masked self-attention and attention over encoder outputs."]),
+ ("Scaling prevents large dot-product logits","Mechanism","§3.2.1, Figure 2 and Eq. (1)",["Queries and keys produce similarity logits; softmax creates weights for the values.","Under the paper's independent unit-variance assumption, dot-product variance grows with key dimension.","Dividing by the square root of key dimension counteracts that growth."]),
+ ("Multiple heads attend in different subspaces","Mechanism","§3.2.2–3.2.3",["Learned projections form separate query, key and value representations.","Eight heads operate in parallel in the base model; each uses 64-dimensional keys and values.","Concatenation and output projection combine the heads."]),
+ ("Sinusoidal encoding supplies order information","Mechanism","§3.3–3.5",["Attention alone lacks sequence-order information; the position signal is added to embeddings.","Different sinusoidal frequencies describe positions, with fixed offsets expressible as linear transformations.","The feed-forward network is applied independently at each position."]),
+ ("Training and inference have different dependencies","Training","§5.1–5.4, §6.1",["Training uses shifted target tokens and causal masking; the model cannot use future target tokens.","Base model: 100,000 steps on eight P100 GPUs; big model: 300,000 steps.","Inference generates successive tokens with beam search; it is not fully parallel across output positions."]),
+ ("Translation improves at lower reported training cost","Results","§6.1, Table 2",["The big model reaches 28.4 BLEU on EN–DE and 41.0 on EN–FR in the conference version.","For EN–DE, reported cost is 2.3 × 10¹⁹ FLOPs for the big Transformer.","The comparison is specific to the paper's benchmark and training-cost estimates."]),
+ ("Ablations distinguish heads and positional encoding","Results","§6.2, Table 3",["The authors report that a single head is 0.9 BLEU below the best head setting.","Too many heads also reduce performance in the tested configuration.","Learned and sinusoidal positions give nearly identical results in this evaluation."]),
+ ("Direct interactions trade path length for quadratic cost","Conclusion","§4, §7 and Appendix",["Evidence supports attention-based sequence transduction on the tested translation tasks.","The paper proposes restricted attention for very long sequences as future work.","Interpretation: short interaction paths do not remove the autoregressive decoding dependency."]),
+]
+def sha(p): return sha256(Path(p).read_bytes()).hexdigest()
+
+def prepare(source,paper,katex):
+    source.mkdir();assets=source/"assets";assets.mkdir()
+    figures=[]
+    with fitz.open(paper) as doc:
+        if len(doc)!=11 or "Attention Is All You Need" not in doc[0].get_text():
+            raise ValueError("Unexpected conference PDF")
+        for name,page,bounds,locator in FIGURES:
+            p=doc[page];w,h=p.rect.width,p.rect.height
+            clip=fitz.Rect(bounds[0]*w,bounds[1]*h,bounds[2]*w,bounds[3]*h)
+            dest=assets/(name+".png");p.get_pixmap(matrix=fitz.Matrix(3,3),clip=clip,alpha=False).save(dest)
+            figures.append({"asset":"assets/"+dest.name,"asset_sha256":sha(dest),"source":locator,
+                            "paper_sha256":sha(paper),"clip_pdf_points":list(clip),"page":page+1})
+    # KaTeX produces local static HTML; render only the mathematical preview,
+    # keep canonical LaTeX in the equation manifest. Each preview is a single
+    # source image for the converter's exact screenshot binding.
+    formulas=[];katex=Path(katex).resolve()
+    for slide,eid,latex,locator in EQUATIONS:
+        rendered=subprocess.check_output(["node","-e","const k=require(process.argv[1]);process.stdout.write(k.renderToString(process.argv[2],{displayMode:true,throwOnError:true}));",str(katex/"dist/katex.js"),latex],text=True)
+        temp=assets/(eid+".html")
+        temp.write_text('<!doctype html><link rel="stylesheet" href="'+(katex/"dist/katex.min.css").as_uri()+'"><style>body{margin:0;background:white}#math{display:inline-block;font-size:28px;padding:8px;color:#000}</style><div id="math">'+rendered+'</div>',encoding="utf-8")
+        dest=assets/(eid+".png")
+        with sync_playwright() as p:
+            browser=p.chromium.launch()
+            page=browser.new_page(device_scale_factor=2)
+            page.goto(temp.as_uri());page.evaluate("document.fonts.ready")
+            page.locator("#math").screenshot(path=str(dest))
+            browser.close()
+        temp.unlink()
+        formulas.append({"slide":slide,"id":eid,"latex":latex,"source":locator,"asset":"assets/"+dest.name,"asset_sha256":sha(dest),"size_pt":24,"color":"000000"})
+    theme=(SKILL/"references/academic-theme.css").read_text()
+    css=theme+"""
+body{margin:0;font-family:Arial,sans-serif}
+.slide{width:1280px;height:720px;padding:42px 58px;display:flex;flex-direction:column}
+.head{height:62px;display:flex;align-items:center;border-bottom:2px solid #083f86;gap:16px}
+.slide-number{font-size:26px}.slide-title{font-size:32px;margin:0}
+.section{margin-left:auto;font-size:18px;color:#083f86}
+.body{display:flex;gap:36px;align-items:flex-start;padding-top:26px;flex:1;min-height:0}
+.copy{flex:1;min-width:0;font-size:26px;line-height:1.32}
+p{margin:0 0 22px}
+.fig{width:420px;max-height:475px;object-fit:contain}
+.math{display:block;max-width:100%;height:auto;max-height:115px;margin:0 auto 12px}
+.footer{border-top:1px solid #d8dee8;padding-top:10px;display:flex;justify-content:space-between;font-size:17px;color:#687386}
+"""
+    html=['<!doctype html><html lang="en"><meta charset="utf-8"><style>'+css+'</style><body>']
+    expectations=[]
+    for i,(title,section,locator,paras) in enumerate(PAGES,1):
+        h=escape
+        html.append(f'<section class="slide" data-pptx-slide data-slide-id="s{i:02}"><header class="head"><span class="slide-number">{i:02}</span><h1 class="slide-title">{h(title)}</h1><span class="section">{h(section)}</span></header><div class="body"><div class="copy">')
+        for j,t in enumerate(paras,1):
+            html.append(f'<p data-source-id="s{i:02}-p{j}">{h(t)}</p>')
+        equations=[e for e in formulas if e["slide"]==i]
+        for e in equations:
+            html.append(f'<img class="math" data-equation-id="{e["id"]}" src="{e["asset"]}" alt="{h(e["latex"],quote=True)}">')
+        html.append('</div>')
+        if i in (5,6):
+            f=figures[i-5]
+            html.append(f'<img class="fig" data-source-id="fig-{i}" src="{f["asset"]}" alt="{h(f["source"])}">')
+        html.append(f'</div><footer class="footer"><span>{h(locator)}</span><span>{i:02}</span></footer></section>')
+        expectations.append({"text":[title,*paras],"equations":[e["id"] for e in equations]})
+    html.append('</body></html>')
+    (source/"deck.html").write_text("\n".join(html),encoding="utf-8")
+    manifest={"paper_url":"https://proceedings.neurips.cc/paper_files/paper/2017/file/3f5ee243547dee91fbd053c1c4a845aa-Paper.pdf","paper_sha256":sha(paper),"figures":figures,"equations":formulas,"slides":expectations}
+    (source/"manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2),encoding="utf-8")
+    return manifest
+
+def run(converter,paper,katex,output):
+    output=Path(output).resolve();output.mkdir(parents=True,exist_ok=False)
+    source=output/"source";manifest=prepare(source,paper,katex)
+    layout=check(source/"deck.html")
+    (output/"layout.json").write_text(json.dumps(layout,ensure_ascii=False,indent=2))
+    if layout["issues"]: raise RuntimeError("HTML layout failure: "+json.dumps(layout))
+    receipt=output/"fixture-receipt.json";save_new(receipt,freeze(source,capture(source),"CI fixture only; not user approval"))
+    candidate=Path(export(source,receipt,converter,output/"export")["candidate"])
+    measure=candidate.parent/"candidate_audit"/"_cache"/"measurements.json"
+    working=candidate.parent/"source"
+    final,math_report=convert_math(candidate,measure,working,manifest,output/"math")
+    figure_report=[locate(final,measure,working,i,f["asset"],f["asset_sha256"]) for i,f in zip((5,6),manifest["figures"])]
+    result=inspect(final,manifest)
+    flat=inspect(final,manifest,flat_style=True)
+    (output/"report.json").write_text(json.dumps({"math":math_report,"figures":figure_report,"structural":result,"flat_style":flat,"historical_v3_2":{"slides":12,"native_equations":4,"native_tables":2,"source_bitmaps":0},"new":{"slides":len(Presentation(str(final)).slides),"native_equations":4,"native_tables":sum(s.has_table for slide in Presentation(str(final)).slides for s in slide.shapes),"source_figures":2}},ensure_ascii=False,indent=2))
+    if result["issues"]: raise RuntimeError("PPTX structure failure: "+json.dumps(result))
+    with tempfile.TemporaryDirectory() as td:
+        subprocess.run(["libreoffice","-env:UserInstallation="+Path(td).as_uri(),"--headless","--convert-to","pdf","--outdir",str(output),str(final)],check=True,timeout=180)
+    pdf=output/(final.stem+".pdf")
+    with fitz.open(pdf) as doc:
+        if len(doc)!=len(PAGES): raise AssertionError("Rendered page count mismatch")
+        for i,page in enumerate(doc,1):
+            page.get_pixmap(matrix=fitz.Matrix(1.2,1.2)).save(output/f"render-{i:02}.png")
+    # The strict style gate is not optional for release; keep artifacts on failure.
+    if flat["issues"]: raise RuntimeError("Strict default theme failure; see report.json")
+    print(json.dumps({"status":"PASS_BASELINE_STRUCTURAL_AND_RENDER_ONLY","pages":len(PAGES),"equations":len(EQUATIONS),"original_figures":len(FIGURES),"visual_review":"PENDING","table_parity":"PENDING"}))
+
+if __name__=="__main__":
+    p=argparse.ArgumentParser(description=__doc__)
+    for k in ("converter","paper","katex","output"):p.add_argument("--"+k,required=True)
+    a=p.parse_args();run(a.converter,a.paper,a.katex,a.output)
