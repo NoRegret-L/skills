@@ -4,6 +4,7 @@ import argparse
 import json
 from pathlib import Path
 from fractions import Fraction
+from hashlib import sha256
 
 TOKENS=json.loads((Path(__file__).resolve().parents[1]/"references/design-tokens.json").read_text(encoding="utf-8"))
 ROLES=TOKENS["font_pt"]
@@ -11,6 +12,8 @@ SLOTS=TOKENS["slots"]
 CANVAS=TOKENS["canvas"]
 COMPONENT_ROLES={"number":"number","title":"title","section":"section","source":"source","page":"page"}
 REQUIRED=set(SLOTS)-{"logo"}
+CHROME_FILL={"number_bg":"103A84","header_rule":"103A84","footer_rule":"D8DEE8"}
+CHROME_TEXT={"number":"FFFFFF","title":"000000","section":"083F86","source":"687386","page":"687386"}
 
 HTML_CHECK="""(contract) => {
  const issues=[], slides=[...document.querySelectorAll('.slide')], brands=new Set();
@@ -52,6 +55,11 @@ HTML_CHECK="""(contract) => {
    const n=matches[0],b=n.getBoundingClientRect(),v=[b.left-r.left,b.top-r.top,b.width,b.height];
    if(v.some((x,i)=>x!==slots[k][i]))fail(id,'Incorrect fixed slot '+k+': '+v.join(','));
    if(k in labels&&(n.dataset.styleRole!==labels[k]||!n.textContent.trim()))fail(id,'Incorrect component role/text '+k);
+   const fill={number_bg:'brand',header_rule:'brand',footer_rule:'rule'}[k];
+   const ink={number:'paper',title:'000000',section:'mechanism',source:'muted',page:'muted'}[k];
+   const rgb=hex=>'rgb('+[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)).join(', ')+')';
+   if(fill&&getComputedStyle(n).backgroundColor!==rgb(contract.colors[fill]))fail(id,'Wrong component fill '+k);
+   if(ink&&getComputedStyle(n).color!==rgb(ink==='000000'?'#000000':contract.colors[ink]))fail(id,'Wrong component text color '+k);
    if(k==='number'||k==='page')if(n.textContent.trim()!==String(number).padStart(2,'0'))fail(id,'Incorrect page sequence '+k);
    if(k==='logo'&&(n.tagName!=='IMG'||!n.complete||!n.naturalWidth||getComputedStyle(n).objectFit!=='contain'||!n.currentSrc.startsWith('file:')))fail(id,'Logo must be a local, contained original image');
   }
@@ -138,6 +146,7 @@ def pptx_check(path,manifest):
             if slot=="logo":
                 if sh.shape_type!=MSO_SHAPE_TYPE.PICTURE:fail("Logo is not a picture");continue
                 if sh.crop_left or sh.crop_right or sh.crop_top or sh.crop_bottom:fail("Logo is cropped")
+                if sha256(sh.image.blob).hexdigest()!=spec.get("logo_sha256"):fail("Logo source hash mismatch")
                 # Exact integer EMU geometry from the intrinsic aspect ratio.
                 iw,ih=sh.image.size
                 scale=min(Fraction(w,iw),Fraction(h,ih))
@@ -145,6 +154,17 @@ def pptx_check(path,manifest):
                 want=(x+(w-pw)//2,y+(h-ph)//2,pw,ph)
                 if actual!=want:fail("Logo fit/geometry mismatch")
             elif actual!=(x,y,w,h):fail("Fixed geometry mismatch "+slot)
+            if slot in CHROME_FILL:
+                try: color=str(sh.fill.fore_color.rgb)
+                except (AttributeError,TypeError,ValueError):color=None
+                if color!=CHROME_FILL[slot]:fail("Fixed fill mismatch "+slot)
+            if slot in CHROME_TEXT and sh.has_text_frame:
+                for para in sh.text_frame.paragraphs:
+                    for run in para.runs:
+                        if run.text.strip():
+                            try: color=str(run.font.color.rgb)
+                            except (AttributeError,TypeError,ValueError):color=None
+                            if color!=CHROME_TEXT[slot]:fail("Fixed text color mismatch "+slot)
             if slot in COMPONENT_ROLES and roles.get(name)!=COMPONENT_ROLES[slot]:fail("Component semantic mismatch "+slot)
             if slot in ("number","page") and (not sh.has_text_frame or sh.text.strip()!=f"{number:02}"):fail("Page sequence mismatch "+slot)
     if len(brands)>1:issues.append("Inconsistent brand mode")

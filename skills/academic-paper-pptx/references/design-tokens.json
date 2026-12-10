@@ -34,6 +34,12 @@
     "paper": "#FFFFFF"
   },
   "slots": {
+    "number_bg": [
+      59,
+      36,
+      105,
+      91
+    ],
     "number": [
       59,
       36,

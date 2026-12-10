@@ -54,6 +54,7 @@ html, body {
 /* The fixed chrome leaves one content area; it does not impose a grid inside it. */
 .slide[data-layout="body"] {padding:0}
 .slide[data-layout="body"] > [data-component] {position:absolute;margin:0;box-sizing:border-box}
+.slide[data-layout="body"] > [data-component="number_bg"] {left:59px;top:36px;width:105px;height:91px;background:var(--brand-blue)}
 .slide[data-layout="body"] > [data-component="number"] {left:59px;top:36px;width:105px;height:91px}
 .slide[data-layout="body"] > [data-component="title"] {left:192px;top:36px;width:1308px;height:91px}
 .slide[data-layout="body"] > [data-component="section"] {left:1518px;top:36px;width:190px;height:91px}
@@ -63,7 +64,7 @@ html, body {
 .slide[data-layout="body"] > [data-component="footer_rule"] {left:102px;top:1022px;width:1728px;height:2px}
 .slide[data-layout="body"] > [data-component="source"] {left:105px;top:1030px;width:1635px;height:40px}
 .slide[data-layout="body"] > [data-component="page"] {left:1758px;top:1030px;width:72px;height:40px}
-.slide[data-layout="body"] > [data-component="number"] {display:flex;align-items:center;justify-content:center;background:var(--brand-blue);color:white;font-weight:700}
+.slide[data-layout="body"] > [data-component="number"] {display:flex;align-items:center;justify-content:center;color:white;font-weight:700}
 .slide[data-layout="body"] > [data-component="title"] {display:flex;align-items:center;color:#000;font-weight:700;line-height:1.15;white-space:nowrap}
 .slide[data-layout="body"] > [data-component="section"] {display:flex;align-items:center;justify-content:flex-end;color:var(--academic-blue);font-weight:700;white-space:nowrap}
 .slide[data-layout="body"] > [data-component="logo"] {object-fit:contain;object-position:center}

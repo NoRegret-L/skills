@@ -5,8 +5,9 @@ import tempfile
 import unittest
 from pptx import Presentation
 from pptx.util import Pt
+from pptx.dml.color import RGBColor
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"skills/academic-paper-pptx/scripts"))
-from qa_design import TOKENS,ROLES,SLOTS,html_check,pptx_check
+from qa_design import TOKENS,ROLES,SLOTS,CHROME_FILL,CHROME_TEXT,html_check,pptx_check
 
 THEME=Path(__file__).resolve().parents[2]/"skills/academic-paper-pptx/references/academic-theme.css"
 LABELS={"number":("number","01"),"title":("title","核心机制"),"section":("section","方法"),"source":("source","Source §1"),"page":("page","01")}
@@ -20,8 +21,10 @@ class NativeDesignTests(unittest.TestCase):
             for slot,rect in SLOTS.items():
                 if slot in ("body","logo"):continue
                 sh=s.shapes.add_textbox(*(v*6350 for v in rect));sh.name=slot;components[slot]=slot
+                if slot in CHROME_FILL:
+                    sh.fill.solid();sh.fill.fore_color.rgb=RGBColor.from_string(CHROME_FILL[slot])
                 if slot in LABELS:
-                    role,txt=LABELS[slot];sh.text=txt;sh.text_frame.paragraphs[0].runs[0].font.size=Pt(ROLES[role]);roles[slot]=role
+                    role,txt=LABELS[slot];sh.text=txt;run=sh.text_frame.paragraphs[0].runs[0];run.font.size=Pt(ROLES[role]);run.font.color.rgb=RGBColor.from_string(CHROME_TEXT[slot]);roles[slot]=role
             body=s.shapes.add_textbox(105*6350,156*6350,800*6350,300*6350);body.name="body";body.text="Adaptive";body.text_frame.paragraphs[0].runs[0].font.size=Pt(21);roles["body"]="body"
             # Explicit no-autofit: text must not shrink in PowerPoint.
             from pptx.enum.text import MSO_AUTO_SIZE

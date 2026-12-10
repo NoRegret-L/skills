@@ -8,6 +8,8 @@ on:
       - 'tests/academic-paper-pptx/test_rendered_text.py'
       - 'tests/academic-paper-pptx/run_attention_baseline.py'
       - 'tests/academic-paper-pptx/attention_zh.py'
+      - 'tests/academic-paper-pptx/run_design_smoke.py'
+      - 'skills/academic-paper-pptx/references/design-tokens.json'
       - 'skills/academic-paper-pptx/references/*.css'
       - 'tests/academic-paper-pptx/run_officecli_probe.py'
       - '.github/workflows/academic-pptx-baseline.yml'
@@ -55,6 +57,15 @@ jobs:
           python -m unittest discover -s tests/academic-paper-pptx -p test_image_mapping.py
           python -m unittest discover -s tests/academic-paper-pptx -p test_flat_and_table.py
           python -m unittest discover -s tests/academic-paper-pptx -p test_rendered_text.py
+      - name: Real default design system conversion
+        run: python tests/academic-paper-pptx/run_design_smoke.py --converter .tools/html-to-editable-pptx --output "$RUNNER_TEMP/design-smoke"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: academic-design-smoke
+          path: ${{ runner.temp }}/design-smoke
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Full academic baseline
         run: python tests/academic-paper-pptx/run_attention_baseline.py --converter .tools/html-to-editable-pptx --paper "$RUNNER_TEMP/attention.pdf" --katex "$RUNNER_TEMP/katex/node_modules/katex" --output "$RUNNER_TEMP/attention-baseline"
       - name: Full Chinese academic baseline
