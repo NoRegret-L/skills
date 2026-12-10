@@ -9,7 +9,7 @@ from functools import lru_cache
 import subprocess
 
 def direct_env():
-    return {**os.environ,"OFFICECLI_NO_AUTO_RESIDENT":"1"}
+    return {**os.environ,"OFFICECLI_NO_AUTO_RESIDENT":"1","OFFICECLI_SKIP_UPDATE":"1"}
 
 @lru_cache(maxsize=None)
 def _version(path,identity):

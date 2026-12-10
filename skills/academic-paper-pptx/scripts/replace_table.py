@@ -40,7 +40,7 @@ def table_from_cli(source,slide,name,geometry,data):
             raise ValueError("OfficeCLI table data mismatch")
         return deepcopy(matches[0]._element),None
 
-def replace_table(source,output,slide,name,expected_sha,table_id,data,font_pt=14,source_locator=""):
+def replace_table(source,output,slide,name,expected_sha,table_id,data,font_pt=14,source_locator="",design_style=False):
     source,output=Path(source).resolve(strict=True),Path(output).resolve()
     if source==output or output.exists():raise FileExistsError("Use a new output")
     if not re.fullmatch(r"[A-Za-z0-9_-]+",table_id) or not source_locator.strip():
@@ -79,12 +79,12 @@ def replace_table(source,output,slide,name,expected_sha,table_id,data,font_pt=14
     for i,row in enumerate(data):
         for j,value in enumerate(row):
             c=g.table.cell(i,j);c.text=value;c.fill.solid()
-            c.fill.fore_color.rgb=RGBColor.from_string("FFFFFF")
+            c.fill.fore_color.rgb=RGBColor.from_string(("103A84" if i==0 else "F1F5F9" if i%2==0 else "FFFFFF") if design_style else "FFFFFF")
             c.margin_left=c.margin_right=Pt(3);c.margin_top=c.margin_bottom=Pt(2)
             c.vertical_anchor=MSO_ANCHOR.MIDDLE
             para=c.text_frame.paragraphs[0];para.alignment=PP_ALIGN.LEFT if j==0 else PP_ALIGN.CENTER
             r=para.runs[0];r.font.name="Arial";r.font.size=Pt(font_pt);r.font.bold=(i==0)
-            r.font.color.rgb=RGBColor.from_string("083F86" if i==0 else "20242B")
+            r.font.color.rgb=RGBColor.from_string(("FFFFFF" if i==0 else "20242B") if design_style else ("083F86" if i==0 else "20242B"))
     g._element.find("./{%s}nvGraphicFramePr/{%s}cNvPr"%(P,P)).set("id",str(target.shape_id))
     target_id=target.shape_id
     target._element.getparent().replace(target._element,g._element)

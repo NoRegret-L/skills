@@ -8,6 +8,7 @@ on:
       - 'tests/academic-paper-pptx/test_rendered_text.py'
       - 'tests/academic-paper-pptx/run_attention_baseline.py'
       - 'tests/academic-paper-pptx/attention_zh.py'
+      - 'tests/academic-paper-pptx/attention_design.py'
       - 'tests/academic-paper-pptx/run_design_smoke.py'
       - 'skills/academic-paper-pptx/references/design-tokens.json'
       - 'skills/academic-paper-pptx/references/*.css'
@@ -69,10 +70,10 @@ jobs:
           retention-days: 7
       - name: Full academic baseline
         if: ${{ !cancelled() && steps.prerequisites.outcome == 'success' }}
-        run: python tests/academic-paper-pptx/run_attention_baseline.py --converter .tools/html-to-editable-pptx --paper "$RUNNER_TEMP/attention.pdf" --katex "$RUNNER_TEMP/katex/node_modules/katex" --output "$RUNNER_TEMP/attention-baseline"
+        run: python tests/academic-paper-pptx/run_attention_baseline.py --converter .tools/html-to-editable-pptx --paper "$RUNNER_TEMP/attention.pdf" --katex "$RUNNER_TEMP/katex/node_modules/katex" --output "$RUNNER_TEMP/attention-baseline" --design-system
       - name: Full Chinese academic baseline
         if: ${{ !cancelled() && steps.prerequisites.outcome == 'success' }}
-        run: python tests/academic-paper-pptx/run_attention_baseline.py --converter .tools/html-to-editable-pptx --paper "$RUNNER_TEMP/attention.pdf" --katex "$RUNNER_TEMP/katex/node_modules/katex" --output "$RUNNER_TEMP/attention-zh" --language zh
+        run: python tests/academic-paper-pptx/run_attention_baseline.py --converter .tools/html-to-editable-pptx --paper "$RUNNER_TEMP/attention.pdf" --katex "$RUNNER_TEMP/katex/node_modules/katex" --output "$RUNNER_TEMP/attention-zh" --language zh --design-system
       - uses: actions/upload-artifact@v4
         if: always()
         with:

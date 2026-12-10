@@ -23,6 +23,9 @@ sys.path.insert(0,str(SKILL/"scripts"))
 from deck_state import capture, freeze, save_new
 from export_deck import export
 from qa_html import check
+from qa_design import html_check,pptx_check
+from align_design_chrome import align
+from attention_design import render_design,map_design
 from map_converted_images import locate,convert_math,convert_tables
 from normalize_flat import normalize
 from check_rendered_math import check_rendered_math
@@ -62,7 +65,7 @@ PAGES=[
 ]
 def sha(p): return sha256(Path(p).read_bytes()).hexdigest()
 
-def prepare(source,paper,katex,language='en'):
+def prepare(source,paper,katex,language='en',design_system=False):
     pages,tables_spec=(PAGES_ZH,TABLES_ZH) if language=='zh' else (PAGES,TABLES)
     font='Noto Sans CJK SC' if language=='zh' else 'Arial'
     source.mkdir();assets=source/"assets";assets.mkdir()
@@ -83,7 +86,7 @@ def prepare(source,paper,katex,language='en'):
     for slide,eid,latex,locator in EQUATIONS:
         rendered=subprocess.check_output(["node","-e","const k=require(process.argv[1]);process.stdout.write(k.renderToString(process.argv[2],{displayMode:true,throwOnError:true}));",str(katex/"dist/katex.js"),latex],text=True)
         temp=assets/(eid+".html")
-        temp.write_text('<!doctype html><link rel="stylesheet" href="'+(katex/"dist/katex.min.css").as_uri()+'"><style>body{margin:0;background:white}#math{display:inline-block;font-size:48px;padding:12px;color:#000}</style><div id="math">'+rendered+'</div>',encoding="utf-8")
+        temp.write_text('<!doctype html><link rel="stylesheet" href="'+(katex/"dist/katex.min.css").as_uri()+'"><style>body{margin:0;background:white}#math{display:inline-block;font-size:'+str(42 if design_system else 48)+'px;padding:12px;color:#000}</style><div id="math">'+rendered+'</div>',encoding="utf-8")
         dest=assets/(eid+".png")
         with sync_playwright() as p:
             browser=p.chromium.launch()
@@ -92,19 +95,26 @@ def prepare(source,paper,katex,language='en'):
             page.locator("#math").screenshot(path=str(dest))
             browser.close()
         temp.unlink()
-        formulas.append({"preview_width_px":Image.open(dest).width/2,"slide":slide,"id":eid,"latex":latex,"source":locator,"asset":"assets/"+dest.name,"asset_sha256":sha(dest),"size_pt":24,"color":"000000"})
+        formulas.append({"preview_width_px":Image.open(dest).width/2,"slide":slide,"id":eid,"latex":latex,"source":locator,"asset":"assets/"+dest.name,"asset_sha256":sha(dest),"size_pt":21 if design_system else 24,"color":"000000"})
     tables=[]
     for slide,tid,locator,data in tables_spec:
         # Retain semantic HTML separately as an editable table source; the
         # single preview image is a deterministic bridge to a native PPTX table.
         temp=assets/(tid+".html");dest=assets/(tid+".png")
         markup='<table>'+''.join('<tr>'+''.join(f'<{"th" if i==0 else "td"}>{escape(v)}</{"th" if i==0 else "td"}>' for v in row)+'</tr>' for i,row in enumerate(data))+'</table>'
-        temp.write_text('<!doctype html><style>body{margin:0;background:white;font:28px '+font+'}table{border-collapse:collapse;width:690px;table-layout:fixed}th,td{padding:15px;border-bottom:1px solid #d8dee8;text-align:center}th{color:#083f86}th:first-child,td:first-child{text-align:left}</style>'+markup,encoding="utf-8")
+        style='body{margin:0;background:white;font:'+str(36 if design_system else 28)+'px '+font+'}table{border-collapse:collapse;width:690px;table-layout:fixed}th,td{padding:15px;border-bottom:1px solid #d8dee8;text-align:center}th{color:#083f86}th:first-child,td:first-child{text-align:left}'
+        if design_system:style+='th{background:#103A84;color:white}tr:nth-child(odd) td{background:#F1F5F9}'
+        temp.write_text('<!doctype html><style>'+style+'</style>'+markup,encoding="utf-8")
         with sync_playwright() as p:
             browser=p.chromium.launch();page=browser.new_page(device_scale_factor=2)
             page.goto(temp.as_uri());page.evaluate("document.fonts.ready");page.locator("table").screenshot(path=str(dest));browser.close()
-        tables.append({"slide":slide,"id":tid,"source":locator,"cells":data,"asset":"assets/"+dest.name,"asset_sha256":sha(dest),"semantic_html":"assets/"+temp.name,"font_pt":19})
+        tables.append({"slide":slide,"id":tid,"source":locator,"cells":data,"asset":"assets/"+dest.name,"asset_sha256":sha(dest),"semantic_html":"assets/"+temp.name,"font_pt":18 if design_system else 19,"design_style":design_system})
     theme=(SKILL/"references/academic-theme.css").read_text()
+    if design_system:
+        expectations,plans=render_design(source,theme,font,pages,formulas,tables,figures,language,EMPHASIS_ZH)
+        manifest={"language":language,"paper_url":"https://proceedings.neurips.cc/paper_files/paper/2017/file/3f5ee243547dee91fbd053c1c4a845aa-Paper.pdf","paper_sha256":sha(paper),"figures":figures,"equations":formulas,"tables":tables,"slides":expectations,"design_plans":plans}
+        (source/"manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2),encoding="utf-8")
+        return manifest
     css=theme+"""
 body{margin:0;font-family:FONT,sans-serif}
 .slide{width:1920px;height:1080px;padding:66px 90px;display:flex;flex-direction:column}
@@ -172,20 +182,33 @@ p{margin:0 0 36px}p:last-child{margin-bottom:0}
     (source/"manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2),encoding="utf-8")
     return manifest
 
-def run(converter,paper,katex,output,language='en'):
+def run(converter,paper,katex,output,language='en',design_system=False):
     output=Path(output).resolve();output.mkdir(parents=True,exist_ok=False)
-    source=output/"source";manifest=prepare(source,paper,katex,language)
+    source=output/"source";manifest=prepare(source,paper,katex,language,design_system)
     layout=check(source/"deck.html")
     (output/"layout.json").write_text(json.dumps(layout,ensure_ascii=False,indent=2))
     if layout["issues"]: raise RuntimeError("HTML layout failure: "+json.dumps(layout))
+    if design_system:
+        design_html=html_check(source/"deck.html")
+        (output/"html-design.json").write_text(json.dumps(design_html,ensure_ascii=False,indent=2))
+        if design_html["issues"]:raise RuntimeError("HTML design failure: "+json.dumps(design_html,ensure_ascii=False))
     receipt=output/"fixture-receipt.json";save_new(receipt,freeze(source,capture(source),"CI fixture only; not user approval"))
     candidate=Path(export(source,receipt,converter,output/"export")["candidate"])
     measure=candidate.parent/"candidate_audit"/"_cache"/"measurements.json"
     working=candidate.parent/"source"
     final,math_report=convert_math(candidate,measure,working,manifest,output/"math")
     final,table_report=convert_tables(final,measure,working,manifest,output/"tables")
+    if design_system:
+        style=map_design(final,manifest["design_plans"])
+        (output/"style.json").write_text(json.dumps(style,ensure_ascii=False,indent=2))
+        aligned=output/"aligned.pptx";alignment=align(final,aligned,style);final=aligned
+        (output/"alignment.json").write_text(json.dumps(alignment,ensure_ascii=False,indent=2))
     normalized=output/"attention-final.pptx"
     flat_report=normalize(final,normalized);final=normalized
+    if design_system:
+        design_native=pptx_check(final,style)
+        (output/"native-design.json").write_text(json.dumps(design_native,ensure_ascii=False,indent=2))
+        if design_native["issues"]:raise RuntimeError("Native design failure: "+json.dumps(design_native,ensure_ascii=False))
     figure_report=[locate(final,measure,working,i,f["asset"],f["asset_sha256"]) for i,f in zip((5,6),manifest["figures"])]
     result=inspect(final,manifest)
     flat=inspect(final,manifest,flat_style=True)
@@ -211,10 +234,11 @@ def run(converter,paper,katex,output,language='en'):
     if visibility["issues"]:raise RuntimeError("Rendered native formula visibility failure: "+json.dumps(visibility))
     # The strict style gate is not optional for release; keep artifacts on failure.
     if flat["issues"]: raise RuntimeError("Strict default theme failure; see report.json")
-    print(json.dumps({"status":"PASS_BASELINE_STRUCTURAL_AND_RENDER_ONLY","language":language,"pages":len(manifest["slides"]),"equations":len(EQUATIONS),"original_figures":len(FIGURES),"rendered_text":rendered_text["status"],"formula_visibility":visibility["status"],"renderer":visibility["renderer"],"visual_review":"PENDING","native_tables":len(TABLES),"table_parity":"STRUCTURAL_COUNT_AND_CONTENT_ONLY"}))
+    print(json.dumps({"status":"PASS_BASELINE_STRUCTURAL_AND_RENDER_ONLY","language":language,"design_system":design_system,"pages":len(manifest["slides"]),"equations":len(EQUATIONS),"original_figures":len(FIGURES),"rendered_text":rendered_text["status"],"formula_visibility":visibility["status"],"renderer":visibility["renderer"],"visual_review":"PENDING","native_tables":len(TABLES),"table_parity":"STRUCTURAL_COUNT_AND_CONTENT_ONLY"}))
 
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     for k in ("converter","paper","katex","output"):p.add_argument("--"+k,required=True)
     p.add_argument("--language",choices=("en","zh"),default="en")
-    a=p.parse_args();run(a.converter,a.paper,a.katex,a.output,a.language)
+    p.add_argument("--design-system",action="store_true",help="Exercise strict five-size design with full fixture")
+    a=p.parse_args();run(a.converter,a.paper,a.katex,a.output,a.language,a.design_system)

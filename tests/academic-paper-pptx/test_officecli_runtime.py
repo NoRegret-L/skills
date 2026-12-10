@@ -19,6 +19,7 @@ class RuntimeTests(unittest.TestCase):
                 self.assertEqual(probe_version(cli),"1.0.153")
                 self.assertEqual(run.call_count,1)
                 self.assertEqual(run.call_args.kwargs["env"]["OFFICECLI_NO_AUTO_RESIDENT"],"1")
+                self.assertEqual(run.call_args.kwargs["env"]["OFFICECLI_SKIP_UPDATE"],"1")
                 cli.write_bytes(b"replacement")
                 probe_version(cli)
                 self.assertEqual(run.call_count,2)
