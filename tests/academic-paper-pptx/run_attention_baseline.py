@@ -23,6 +23,7 @@ from export_deck import export
 from qa_html import check
 from map_converted_images import locate,convert_math,convert_tables
 from normalize_flat import normalize
+from check_rendered_math import check_rendered_math
 from replace_table import cells
 from qa_pptx_objects import inspect
 
@@ -103,22 +104,43 @@ def prepare(source,paper,katex):
 body{margin:0;font-family:Arial,sans-serif}
 .slide{width:1280px;height:720px;padding:42px 58px;display:flex;flex-direction:column}
 .head{height:62px;display:flex;align-items:center;border-bottom:2px solid #083f86;gap:16px}
-.slide-number{font-size:26px}.slide-title{font-size:32px;margin:0}
+.slide-number{font-size:26px}.slide-title{font-size:36px;margin:0}
 .section{margin-left:auto;font-size:18px;color:#083f86}
 .body{display:flex;gap:36px;align-items:flex-start;padding-top:26px;flex:1;min-height:0}
-.copy{flex:1;min-width:0;font-size:26px;line-height:1.32}
-p{margin:0 0 22px}
-.fig{width:420px;max-height:475px;object-fit:contain}
-.math{display:block;max-width:100%;height:auto;max-height:115px;margin:0 auto 12px}
-.footer{border-top:1px solid #d8dee8;padding-top:10px;display:flex;justify-content:space-between;font-size:17px;color:#687386}
+.copy{flex:1;min-width:0;font-size:32px;line-height:1.36}
+p{margin:0 0 26px}
+.fig{width:490px;max-height:490px;object-fit:contain}
+.math{display:block;max-width:100%;height:auto;max-height:95px;margin:0 auto 10px}
+.footer{border-top:1px solid #d8dee8;padding-top:10px;display:flex;justify-content:space-between;font-size:19px;color:#687386}
+.cover .head{height:auto;display:block;margin-top:100px;background:#083f86;border:0;padding:40px 30px;text-align:center}
+.cover .slide-title{color:#fff;font-size:56px}
+.cover .body{align-items:center;text-align:center;padding:30px 40px}
+.cover .copy{font-size:34px}
+.contents .head{justify-content:center;height:100px}
+.contents .slide-title{font-size:50px}
+.contents .body{padding:35px 60px}
+.contents .copy{font-size:36px}
+.contents p{margin:0 0 40px}
+.contents .chapter{color:#083f86;font-weight:bold;margin-right:24px}
+.side .copy{font-size:29px;line-height:1.32}
+.side p{margin-bottom:18px}
+.formula-page .copy{font-size:29px}
+.formula-page p{margin-bottom:16px}
 """
     html=['<!doctype html><html lang="en"><meta charset="utf-8"><style>'+css+'</style><body>']
     expectations=[]
     for i,(title,section,locator,paras) in enumerate(PAGES,1):
         h=escape
-        html.append(f'<section class="slide" data-pptx-slide data-slide-id="s{i:02}"><header class="head"><span class="slide-number">{i:02}</span><h1 class="slide-title">{h(title)}</h1><span class="section">{h(section)}</span></header><div class="body"><div class="copy">')
+        kind="cover" if i==1 else "contents" if i==2 else "side" if i in (5,6,10,11) else "formula-page" if i in (7,8) else ""
+        html.append(f'<section class="slide {kind}" data-pptx-slide data-slide-id="s{i:02}"><header class="head">')
+        if i in (1,2):
+            html.append(f'<h1 class="slide-title">{h(title)}</h1>')
+        else:
+            html.append(f'<span class="slide-number">{i:02}</span><h1 class="slide-title">{h(title)}</h1><span class="section">{h(section)}</span>')
+        html.append('</header><div class="body"><div class="copy">')
         for j,t in enumerate(paras,1):
-            html.append(f'<p data-source-id="s{i:02}-p{j}">{h(t)}</p>')
+            prefix=f'<span class="chapter">{j:02}</span>' if i==2 else ""
+            html.append(f'<p data-source-id="s{i:02}-p{j}">{prefix}{h(t)}</p>')
         equations=[e for e in formulas if e["slide"]==i]
         for e in equations:
             html.append(f'<img class="math" data-equation-id="{e["id"]}" src="{e["asset"]}" alt="{h(e["latex"],quote=True)}">')
@@ -168,9 +190,12 @@ def run(converter,paper,katex,output):
         if len(doc)!=len(PAGES): raise AssertionError("Rendered page count mismatch")
         for i,page in enumerate(doc,1):
             page.get_pixmap(matrix=fitz.Matrix(1.2,1.2)).save(output/f"render-{i:02}.png")
+    visibility=check_rendered_math(final,pdf,manifest["equations"])
+    (output/"formula-visibility.json").write_text(json.dumps(visibility,ensure_ascii=False,indent=2))
+    if visibility["issues"]:raise RuntimeError("Rendered native formula visibility failure: "+json.dumps(visibility))
     # The strict style gate is not optional for release; keep artifacts on failure.
     if flat["issues"]: raise RuntimeError("Strict default theme failure; see report.json")
-    print(json.dumps({"status":"PASS_BASELINE_STRUCTURAL_AND_RENDER_ONLY","pages":len(PAGES),"equations":len(EQUATIONS),"original_figures":len(FIGURES),"visual_review":"PENDING","native_tables":len(TABLES),"table_parity":"STRUCTURAL_COUNT_AND_CONTENT_ONLY"}))
+    print(json.dumps({"status":"PASS_BASELINE_STRUCTURAL_AND_RENDER_ONLY","pages":len(PAGES),"equations":len(EQUATIONS),"original_figures":len(FIGURES),"formula_visibility":visibility["status"],"renderer":visibility["renderer"],"visual_review":"PENDING","native_tables":len(TABLES),"table_parity":"STRUCTURAL_COUNT_AND_CONTENT_ONLY"}))
 
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
