@@ -8,6 +8,7 @@ from pptx.util import Pt
 from pptx.dml.color import RGBColor
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"skills/academic-paper-pptx/scripts"))
 from qa_design import TOKENS,ROLES,SLOTS,CHROME_FILL,CHROME_TEXT,html_check,pptx_check
+from qa_html import check as layout_check
 
 THEME=Path(__file__).resolve().parents[2]/"skills/academic-paper-pptx/references/academic-theme.css"
 LABELS={"number":("number","01"),"title":("title","核心机制"),"section":("section","方法"),"source":("source","Source §1"),"page":("page","01")}
@@ -56,6 +57,11 @@ class HtmlDesignTests(unittest.TestCase):
             self.assertEqual(html_check(path,os.getenv("PPT_CHROMIUM"))["status"],"FAIL")
             path.write_text(html.replace('data-component="section"','data-component="section" style="left:1500px"'),encoding="utf-8")
             self.assertEqual(html_check(path,os.getenv("PPT_CHROMIUM"))["status"],"FAIL")
+            # The style gate alone cannot certify text fit. Keep the real
+            # clipping gate mandatory and refuse to shrink an overlong title.
+            long_title=html.replace("核心机制","Attention supports direct interactions and preserves all distant token relationships").replace('data-component="title"','data-component="title" class="slide-title"')
+            path.write_text(long_title,encoding="utf-8")
+            self.assertEqual(layout_check(path,os.getenv("PPT_CHROMIUM"))["status"],"FAIL")
             path.write_text(html.replace('data-brand="none"','data-brand="authorized"'),encoding="utf-8")
             self.assertEqual(html_check(path,os.getenv("PPT_CHROMIUM"))["status"],"FAIL")
 

@@ -53,6 +53,7 @@ jobs:
       - name: Official paper
         run: curl --fail --location --retry 3 'https://proceedings.neurips.cc/paper_files/paper/2017/file/3f5ee243547dee91fbd053c1c4a845aa-Paper.pdf' -o "$RUNNER_TEMP/attention.pdf"
       - name: Image binding regression
+        id: prerequisites
         run: |
           python -m unittest discover -s tests/academic-paper-pptx -p test_image_mapping.py
           python -m unittest discover -s tests/academic-paper-pptx -p test_flat_and_table.py
@@ -67,8 +68,10 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       - name: Full academic baseline
+        if: ${{ !cancelled() && steps.prerequisites.outcome == 'success' }}
         run: python tests/academic-paper-pptx/run_attention_baseline.py --converter .tools/html-to-editable-pptx --paper "$RUNNER_TEMP/attention.pdf" --katex "$RUNNER_TEMP/katex/node_modules/katex" --output "$RUNNER_TEMP/attention-baseline"
       - name: Full Chinese academic baseline
+        if: ${{ !cancelled() && steps.prerequisites.outcome == 'success' }}
         run: python tests/academic-paper-pptx/run_attention_baseline.py --converter .tools/html-to-editable-pptx --paper "$RUNNER_TEMP/attention.pdf" --katex "$RUNNER_TEMP/katex/node_modules/katex" --output "$RUNNER_TEMP/attention-zh" --language zh
       - uses: actions/upload-artifact@v4
         if: always()

@@ -23,7 +23,7 @@ from qa_rendered_text import inspect as inspect_rendered
 PAGES=[
     ({"title":"注意力连接远距离位置","section":"核心机制","source":"Vaswani et al., 2017 · §4","number":"01","page":"01"},
      [("body","自注意力缩短位置之间的交互路径。"),("secondary","全局注意力的计算量随序列长度呈二次增长。")]),
-    ({"title":"Attention supports direct interactions","section":"Method","source":"Vaswani et al., 2017 · §3","number":"02","page":"02"},
+    ({"title":"Attention links distant tokens","section":"Method","source":"Vaswani et al., 2017 · §3","number":"02","page":"02"},
      [("body","The encoder uses self-attention."),("secondary","The decoder generates output autoregressively.")])
 ]
 
@@ -32,7 +32,7 @@ def make_source(path):
     css=(SKILL/"references/academic-theme.css").read_text()
     html=['<!doctype html><html><meta charset="utf-8"><style>'+css+'</style><body>']
     for i,(labels,body) in enumerate(PAGES,1):
-        html.append(f'<section class="slide academic-page" data-layout="body" data-brand="none" data-slide-id="s{i}">')
+        html.append(f'<section class="slide academic-page" data-pptx-slide data-layout="body" data-brand="none" data-slide-id="s{i}">')
         for slot in SLOTS:
             if slot=="logo":continue
             if slot in labels:
@@ -80,7 +80,11 @@ def map_actual(deck):
 def run(converter,output):
     output=Path(output).resolve();output.mkdir(parents=True,exist_ok=False)
     source=output/"source";make_source(source)
-    for report in (html_check(source/"deck.html"),check(source/"deck.html")):
+    design_html=html_check(source/"deck.html")
+    layout_html=check(source/"deck.html")
+    (output/"html-design.json").write_text(json.dumps(design_html,ensure_ascii=False,indent=2))
+    (output/"html-layout.json").write_text(json.dumps(layout_html,ensure_ascii=False,indent=2))
+    for report in (design_html,layout_html):
         if report["issues"]:raise ValueError(json.dumps(report,ensure_ascii=False))
     receipt=output/"receipt.json";save_new(receipt,freeze(source,capture(source),"CI fixture only"))
     candidate=Path(export(source,receipt,converter,output/"export")["candidate"])
