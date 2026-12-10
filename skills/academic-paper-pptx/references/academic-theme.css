@@ -21,7 +21,7 @@ html, body {
   position: relative; width: var(--deck-width); height: var(--deck-height);
   overflow: hidden; background: var(--paper); padding: 0.48in 0.62in 0.46in;
 }
-.slide-title { color: var(--academic-blue); font-weight: 700; }
+.slide-title { color: #000000; font-weight: 700; }
 .emphasis-mechanism { color: var(--academic-blue); font-weight: 700; }
 .emphasis-result { color: var(--result-orange); font-weight: 700; }
 .emphasis-problem { color: var(--problem-red); font-weight: 700; }

@@ -43,9 +43,9 @@ Source intake → method dependency reconstruction → original-figure-guided ma
 
 ## Academic paper presentations
 
-**HTML-first:** evidence ledger → natural pagination → semantic HTML/CSS → visual iteration with source fingerprints and page locks → explicit approval and freeze → editable PPTX conversion → structural and visual QA. Local helpers check approved source state and native OOXML content; see the skill for commands and limitations. The converter is pinned in the skill. Real rendering and standalone installation smoke tests remain outstanding.
+**HTML-first (default delivery is HTML):** evidence ledger → natural pagination → semantic HTML/CSS → visual iteration with source fingerprints and page locks → explicit approval and freeze → editable PPTX conversion → structural and visual QA. Local helpers check approved source state and native OOXML content; see the skill for commands and limitations. The converter is pinned in the skill. Real rendering and standalone installation smoke tests remain outstanding.
 
-Existing-deck edits, native-direct generation, and unsupported conversion features require independently verified tooling. If unavailable, report the limitation rather than claiming support or silently rasterizing slides.
+Existing-deck edits use OfficeCLI first, then guarded python-pptx fallback. The narrow geometry helper verifies scoped package changes; other native-direct operations and unsupported conversion features require independently verified tooling. If unavailable, report the limitation rather than claiming support or silently rasterizing slides.
 
 ## Principles
 

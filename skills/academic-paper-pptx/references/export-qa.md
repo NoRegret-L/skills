@@ -1,0 +1,29 @@
+# Export and staged acceptance
+
+Default delivery is HTML (with assets). Only explicit user satisfaction with the reviewed revision authorizes PPTX export. A freeze receipt is evidence of the recorded confirmation, not authentication.
+
+## Export
+
+Run scripts/deck_state.py verify against the frozen receipt immediately before conversion. Use a clean export copy. The existing pinned upstream adapter remains authoritative:
+
+```bash
+git clone https://github.com/Hasasasa/html-to-editable-pptx.git .tools/html-to-editable-pptx
+git -C .tools/html-to-editable-pptx checkout --detach 17c1dbb76e958543dc2741a7d50ca374354f33b7
+python .tools/html-to-editable-pptx/convert.py path/to/export-copy/deck.html --out path/to/output/deck.pptx
+```
+
+Install dependencies and Chromium according to upstream documentation. Review supported CSS before layout. Text/simple geometry stay native; complex original research figures and unsupported local decorations may be images. Never rasterize a whole slide. Compare actual audited.html with approved source and return to review if changed. Do not disable upstream preflight or audits.
+
+## Equations
+
+Keep an independent manifest of stable equation ID, slide ID, original LaTeX, exact source location, intended appearance and measured geometry. Render with locally available KaTeX in HTML. Do not assume KaTeX/SVG export is editable. Probe OfficeCLI for native operations first; if unsupported/unavailable use verified Pandoc OMML and python-pptx via scripts/native_office_math.py. The helper adds native math; it does not automatically find or replace converted placeholders. Explicitly map and remove corresponding placeholder objects only after verifying identity and geometry on a copy. Check actual native math identity/count, semantic equivalence, position and rendering. Do not claim complete PPTX delivery if required native equations are unmet.
+
+## Gates
+
+- Source: evidence, paragraph order, natural argument units, original figure hashes, citations and semantic emphasis.
+- HTML: run scripts/qa_html.py; manually inspect all pages at actual size, title fit, overlap, figure labels and formula appearance. Recheck shared CSS/assets and locked pages. Record actual fonts and renderer.
+- Conversion: check source approval and page order; preserve native text, simple shapes and tables, expected figure embedding and math. Inspect mapping from independently prepared expectations, not reconstructed output.
+- PPTX: run `python scripts/qa_pptx_objects.py output.pptx --manifest expected.json` where expected.json contains slides in order with required native text snippets and exact equation names, e.g. {"slides":[{"text":["Conclusion"],"equations":["eq-01"]}]}. Inspect layout/master/theme effects, white background, no gray decorative body panels, header/footer, native object bounds and scientific content. Structural checks are not visual proof.
+- Rendering: open and render the actual PPTX (PowerPoint preferred, LibreOffice with disclosed limitations). Review every slide for overflow and overlap, each equation for fidelity, and all changed pages against approved HTML. Record actual writer, fallback reasons, reviewed pages and unmet gates.
+
+Deliver final PPTX only after approval and verified mandatory gates. Preserve approved HTML and manifests; provide a concise QA report. Partial artifacts must be labeled as such.
