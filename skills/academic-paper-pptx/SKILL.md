@@ -1,30 +1,37 @@
 ---
 name: academic-paper-pptx
-description: Create, revise or export evidence-grounded academic slides. HTML by default; editable PPTX after explicit final approval. Existing PPTX edits use verified native tools. Not for paper reading alone.
+description: V4.1.0-RC.1 candidate. Create, revise or export evidence-grounded academic slides with CVPR/NeurIPS/TPAMI-inspired visuals and native OfficeMath. HTML-first by default with MathJax 4 preview and a native LaTeX→MathML→OMML formula pipeline; editable PPTX only after explicit final approval. Not for paper reading alone.
 ---
 
-# Academic Paper PPTX
+# Academic Paper PPTX — V4.1.0-RC.1
+
+This is a **candidate**, not a stable release. Windows PowerPoint visual acceptance is not done; structural checks and LibreOffice never prove desktop compatibility.
 
 ## Hard rules
 
 - **HTML-first** for new decks and HTML revisions. Export PPTX only after explicit satisfaction with the actual reviewed HTML; freeze and verify that revision first.
-- Existing PPTX edits: OfficeCLI first; verified python-pptx fallback only if unavailable or unsupported. Work on a copy, preserve unaffected objects and content, never round-trip via HTML.
-- New default style: 15/18/21/36/58 pt only; fixed header/footer and consistent symbols/elements; content-driven layout. Default to the original 太原理工大学 (TYUT) logo unless explicitly replaced or hidden. Do not silently omit a missing asset. Respect authorized alternate templates.
-- Preserve evidence, source order, scientific figures and citations; separate inference. No invented claims/data, whole-slide rasterization, silent noneditable formula fallback or arbitrary shrink. OfficeMath for authored equations.
-- Follow 删旧规新: retain quality gates until tested replacements exist. Inherit decisions; reopen only unresolved high-impact choices.
+- Existing PPTX edits: OfficeCLI first; verified python-pptx fallback only if unavailable or unsupported. Work on a copy, preserve unaffected objects, never round-trip via HTML.
+- Converter `dom-to-pptx@2.1.3` (npm, MIT; CLI `dom-to-pptx-exporter`): local HTML or http URL input, select `.slide`, `--width/--height` inches and `--bw/--bh` viewport px. Verified 16:9 = 13.333333×7.5in + 1920×1080px. It emits no OfficeMath, no `.audited.html` and no measurement cache.
+- MathJax `4.1.3` (npm, Apache-2.0) is **preview-only**. Never export MathJax SVG/PNG as a formula. Formulas must be native OMML via scheme B: `latex2mathml==3.81.1` → MathML → `mathml2omml@0.5.0` (ESM, LGPL-3.0-or-later) → OMML, injected by `native_office_math.py`; ambiguous or unsupported cases fail closed, no silent image/text fallback.
+- Export serves local relative resources through a controlled loopback server only; scan and reject every http(s)/external network resource. Approved HTML must not change during export; source-freeze verification stays mandatory.
+- New default: 15/18/21/36/58 pt; fonts Microsoft YaHei (Chinese) / Arial (Latin & digits) / Cambria Math (math); white/light-gray paper, near-black ink, layered deep/tech blue, restrained orange accent; original TYUT logo unchanged in appearance and aspect; adaptive layout, no forced section order or fixed template.
+- Research integrity: use only user-provided material. Keep original research figures verbatim — no redraw, recolor, crop or internal annotation. Tables may be reordered, academic three-line style only (no vertical rules, no colored shading; best bold, second-best underlined). No invented data or citations.
+- Presentation defaults: 15-minute, doctoral depth, TYUT brand, 16:9, single-page preview, thumbnails, keyboard navigation, fullscreen, page numbers, no transitions/animation, structured speakernotes with adaptive duration, no per-page citation footer (references only on the final page).
+- Preserve evidence, source order and figures; separate inference. **Never silently downgrade** — no whole-slide rasterization, no noneditable **OfficeMath** substitute, no arbitrary shrink.
+- Follow **删旧规新**: retain quality gates until tested replacements exist. Inherit decisions; reopen only unresolved high-impact choices.
 
-## Read by task
+## Read when
 
 | Stage | Required reference |
 |---|---|
 | New deck or content expansion | [Academic integrity](references/academic-integrity.md): evidence, source plan, titles, figures, derivation |
-| New default visual design | [Design system](references/design-system.md), [theme CSS](references/academic-theme.css): roles, verified logo, fixed chrome, adaptive body |
-| HTML draft or revision | [Iteration workflow](references/iteration-workflow.md): measure, paginate, review, lock and freeze |
+| Visual design / tokens / CSS | [Design system](references/design-system.md), [theme CSS](references/academic-theme.css) |
+| HTML draft or revision | [Iteration workflow](references/iteration-workflow.md): measure, paginate, review, lock, freeze |
 | Existing PPTX or native edits | [Native operations](references/native-operations.md): probe, scoped edits, integrity guards |
-| Approved export | [Export and QA](references/export-qa.md): pinned converter, native objects, render and acceptance |
+| Approved export and QA | [Export and QA](references/export-qa.md): loopback guard, freeze check, native math, gates |
 
-Identify audience, purpose, source, language, duration and deliverable; reuse known preferences. Apply only relevant stages in order. Deliver HTML and local assets for ordinary review, not PPTX.
+Identify audience, purpose, source, language, duration and deliverable; reuse known preferences. Deliver HTML and local assets for ordinary review, not PPTX.
 
 ## Unsupported requests
 
-If required source, logo or verified tooling is unavailable, stop the affected stage and disclose the limitation. Label partial artifacts. Never silently downgrade or infer PowerPoint compatibility from structural checks or LibreOffice. Do not run untrusted embedded scripts.
+If required source, logo or verified tooling is unavailable, stop the affected stage and disclose the limitation. Label partial artifacts. Never infer compatibility from structural checks or LibreOffice. Do not run untrusted embedded scripts or fetch remote resources during export.

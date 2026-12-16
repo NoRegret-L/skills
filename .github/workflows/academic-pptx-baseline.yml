@@ -3,17 +3,12 @@ on:
   push:
     branches: [main]
     paths:
-      - 'skills/academic-paper-pptx/scripts/**'
-      - 'tests/academic-paper-pptx/test_flat_and_table.py'
-      - 'tests/academic-paper-pptx/test_rendered_text.py'
-      - 'tests/academic-paper-pptx/run_attention_baseline.py'
-      - 'tests/academic-paper-pptx/attention_zh.py'
-      - 'tests/academic-paper-pptx/attention_design.py'
-      - 'tests/academic-paper-pptx/run_design_smoke.py'
-      - 'skills/academic-paper-pptx/references/design-tokens.json'
-      - 'skills/academic-paper-pptx/references/*.css'
-      - 'tests/academic-paper-pptx/run_officecli_probe.py'
+      - 'skills/academic-paper-pptx/**'
+      - 'tests/academic-paper-pptx/**'
+      - 'requirements-ppt-integration.txt'
+      - 'requirements-npm.txt'
       - '.github/workflows/academic-pptx-baseline.yml'
+      - '.github/workflows/academic-pptx-*.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -28,39 +23,38 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          repository: Hasasasa/html-to-editable-pptx
-          ref: 17c1dbb76e958543dc2741a7d50ca374354f33b7
-          path: .tools/html-to-editable-pptx
-          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
           cache: pip
-          cache-dependency-path: requirements-ppt-integration.txt
-      - name: Dependencies
-        run: |
-          python -m pip install -r requirements-ppt-integration.txt -r .tools/html-to-editable-pptx/requirements.txt pymupdf
-          sudo apt-get update -qq
-          sudo apt-get install -y libreoffice-impress libreoffice-math poppler-utils fonts-liberation fonts-noto-cjk pandoc
-          npm install --prefix "$RUNNER_TEMP/katex" --no-audit --no-fund katex@0.16.22
+          cache-dependency-path: |
+            requirements-ppt-integration.txt
+            requirements-npm.txt
       - uses: actions/cache@v4
         with:
-          path: ~/.cache/ms-playwright
-          key: playwright-ubuntu24.04-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('requirements-ppt-integration.txt') }}
+          path: |
+            ~/.npm
+            ~/.cache/ms-playwright
+          key: pptx-baseline-deps-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('requirements-npm.txt', 'requirements-ppt-integration.txt') }}
+      - name: Dependencies
+        run: |
+          python -m pip install -r requirements-ppt-integration.txt
+          npm install --prefix "$RUNNER_TEMP/pptx-tools" --no-audit --no-fund $(tr '\n' ' ' < requirements-npm.txt | sed 's/#.*//')
+          sudo apt-get update -qq
+          sudo apt-get install -y libreoffice-impress libreoffice-math poppler-utils fonts-liberation fonts-noto-cjk pandoc
       - name: Browser
         run: python -m playwright install --with-deps chromium
       - name: Official paper
         run: curl --fail --location --retry 3 'https://proceedings.neurips.cc/paper_files/paper/2017/file/3f5ee243547dee91fbd053c1c4a845aa-Paper.pdf' -o "$RUNNER_TEMP/attention.pdf"
       - name: Image binding regression
-        id: prerequisites
+        if: ${{ !cancelled() }}
         run: |
           python -m unittest discover -s tests/academic-paper-pptx -p test_image_mapping.py
           python -m unittest discover -s tests/academic-paper-pptx -p test_flat_and_table.py
           python -m unittest discover -s tests/academic-paper-pptx -p test_rendered_text.py
       - name: Real default design system conversion
-        run: python tests/academic-paper-pptx/run_design_smoke.py --converter .tools/html-to-editable-pptx --output "$RUNNER_TEMP/design-smoke"
+        if: ${{ !cancelled() }}
+        run: python tests/academic-paper-pptx/run_design_smoke.py --converter "$RUNNER_TEMP/pptx-tools/node_modules/dom-to-pptx" --output "$RUNNER_TEMP/design-smoke"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -69,11 +63,11 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       - name: Full academic baseline
-        if: ${{ !cancelled() && steps.prerequisites.outcome == 'success' }}
-        run: python tests/academic-paper-pptx/run_attention_baseline.py --converter .tools/html-to-editable-pptx --paper "$RUNNER_TEMP/attention.pdf" --katex "$RUNNER_TEMP/katex/node_modules/katex" --output "$RUNNER_TEMP/attention-baseline" --design-system
+        if: ${{ !cancelled() }}
+        run: python tests/academic-paper-pptx/run_attention_baseline.py --converter "$RUNNER_TEMP/pptx-tools/node_modules/dom-to-pptx" --paper "$RUNNER_TEMP/attention.pdf" --preview-engine "$RUNNER_TEMP/mathjax/node_modules/mathjax" --output "$RUNNER_TEMP/attention-baseline" --design-system
       - name: Full Chinese academic baseline
-        if: ${{ !cancelled() && steps.prerequisites.outcome == 'success' }}
-        run: python tests/academic-paper-pptx/run_attention_baseline.py --converter .tools/html-to-editable-pptx --paper "$RUNNER_TEMP/attention.pdf" --katex "$RUNNER_TEMP/katex/node_modules/katex" --output "$RUNNER_TEMP/attention-zh" --language zh --design-system
+        if: ${{ !cancelled() }}
+        run: python tests/academic-paper-pptx/run_attention_baseline.py --converter "$RUNNER_TEMP/pptx-tools/node_modules/dom-to-pptx" --paper "$RUNNER_TEMP/attention.pdf" --preview-engine "$RUNNER_TEMP/mathjax/node_modules/mathjax" --output "$RUNNER_TEMP/attention-zh" --language zh --design-system
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -100,7 +94,9 @@ jobs:
         with:
           python-version: '3.11'
           cache: pip
-          cache-dependency-path: requirements-ppt-integration.txt
+          cache-dependency-path: |
+            requirements-ppt-integration.txt
+            requirements-npm.txt
       - name: Install verified OfficeCLI binary and native test dependencies
         run: |
           python -m pip install python-pptx==1.0.2 lxml==6.1.1

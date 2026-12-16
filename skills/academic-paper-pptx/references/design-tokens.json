@@ -7,6 +7,11 @@
     "emu_per_px": 6350,
     "pptx_pt_per_px": 0.5
   },
+  "fonts": {
+    "chinese": "Microsoft YaHei",
+    "latin": "Arial",
+    "math": "Cambria Math"
+  },
   "font_pt": {
     "cover": 58,
     "title": 36,

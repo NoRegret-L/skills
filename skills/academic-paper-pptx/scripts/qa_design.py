@@ -32,9 +32,9 @@ HTML_CHECK="""(contract) => {
    if(p.closest('style,script,template'))continue;
    const role=p.closest('[data-style-role]');
    if(!role||!s.contains(role)||!(role.dataset.styleRole in roles)){fail(id,'Unclassified text: '+t.textContent.trim().slice(0,40));continue;}
-   // KaTeX's internal script sizes implement math typography. Its explicitly
+   // MathJax 4's internal script sizes implement math typography. The explicitly
    // marked equation container still needs the approved base font size.
-   const measured=role.dataset.styleRole==='equation'&&p.closest('.katex')?role:p;
+   const measured=role.dataset.styleRole==='equation'&&p.closest('.MathJax, mjx-container, mjx-container[jax="SVG"]')?role:p;
    if(parseFloat(getComputedStyle(measured).fontSize)!==2*roles[role.dataset.styleRole])fail(id,'Wrong size for '+role.dataset.styleRole+': '+t.textContent.trim().slice(0,40));
   }
   for(const n of s.querySelectorAll('[data-style-role]')){

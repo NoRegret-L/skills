@@ -14,7 +14,7 @@ Use design-tokens.json as the normative size/role/slot contract and academic-the
 | 18 | secondary explanation, table cells, authored diagram labels |
 | 15 | section, caption, citation/source, page number |
 
-Use Microsoft YaHei when installed; measure actual fonts. All authored visible text has a data-style-role; nested emphasis inherits the role. No other size, auto-fit shrink, or content deletion to make text fit. Native equation base follows 21 pt; intrinsic mathematical scripts may be smaller. Text inside unchanged original scientific figures is exempt. Redrawn diagrams, tables and annotations are authored content, not exempt. Never rasterize text to evade QA.
+Fonts: Chinese uses Microsoft YaHei, Latin/digits use Arial, mathematics uses Cambria Math (native OMML only; never render formulas as MathJax SVG/PNG images). Measure actual installed fonts. All authored visible text has a data-style-role; nested emphasis inherits the role. No other size, auto-fit shrink, or content deletion to make text fit. Native equation base follows 21 pt; intrinsic mathematical scripts may be smaller. Text inside unchanged original scientific figures is exempt. Redrawn diagrams, tables and annotations are authored content, not exempt. Never rasterize text to evade QA.
 
 ## Fixed chrome
 
@@ -45,7 +45,7 @@ Resolve the default original via `python scripts/prepare_default_logo.py --outpu
 
 ## Adaptive interior
 
-Arrange content by semantic dependency, reading order, original figure aspect ratio and measured available space. Free text, wide figures, split columns, formulas, comparison grids, native tables, timelines and route diagrams can be combined. No fixed layout family, module count, fill ratio or image/text ratio. Use blue headings, black/near-black text, semantic short highlights, flat white base, consistent thin rules, square flat nodes, unambiguous arrows and numbered steps. Blue table header, white/light alternating rows, result emphasis only where supported. Original scientific marks and colors remain intact. Never introduce decorative gray body cards or shadows. Use arrows for actual flow; do not mix numbering/symbol conventions for equivalent roles.
+Arrange content by semantic dependency, reading order, original figure aspect ratio and measured available space. Free text, wide figures, split columns, formulas, comparison grids, native tables, timelines and route diagrams can be combined. No fixed layout family, module count, fill ratio or image/text ratio; do not force a section order or fixed template. Visual language is inspired by CVPR×NeurIPS×TPAMI: white/light-gray paper, near-black body text, layered deep/tech blue for structure and mechanism, restrained orange only for supported result emphasis. Use consistent thin rules, square flat nodes, unambiguous arrows and numbered steps. Tables use academic three-line style: thick top/bottom rules, a thin header rule, no vertical rules and no colored row shading; emphasize best in bold and second-best with underline. Original scientific marks and colors remain intact — never redraw, recolor, crop or internally annotate a supplied research figure. Never introduce decorative gray body cards or shadows. Use arrows for actual flow; do not mix numbering/symbol conventions for equivalent roles.
 
 ## Acceptance
 

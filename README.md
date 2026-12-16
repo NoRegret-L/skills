@@ -6,7 +6,7 @@ A collection of independent Agent Skills, starting with evidence-grounded academ
 
 | Skill | Status | Purpose |
 | --- | --- | --- |
-| [academic-paper-pptx](skills/academic-paper-pptx/SKILL.md) | V4.0.0-RC.1 frozen candidate | Evidence-grounded, editable academic presentations |
+| [academic-paper-pptx](skills/academic-paper-pptx/SKILL.md) | V4.1.0-RC.1 candidate | Evidence-grounded, editable academic presentations |
 | [academic-paper-reading](skills/academic-paper-reading/SKILL.md) | V1.1 lightweight preview; behavioral validation pending | Source-grounded, human-stepwise paper understanding and critical analysis |
 | [scientific-architecture-diagram](skills/scientific-architecture-diagram/SKILL.md) | V1.1 preview; behavioral validation pending | HTML-first, source-grounded scientific diagrams across disciplines |
 
@@ -48,9 +48,9 @@ Source-grounded structure → relevant original-figure references and adaptive v
 
 ## Academic paper presentations
 
-[V4.0.0-RC.1 candidate and release gates](docs/releases/academic-paper-pptx-v4.0.0-rc.1.md). The recorded source SHA is the candidate baseline; stable release and plugin synchronization are separate.
+[V4.1.0-RC.1 candidate and release gates](docs/releases/academic-paper-pptx-v4.1.0-rc.1.md). This is a candidate, not a stable release; stable release and plugin synchronization are separate. The converter changed to `dom-to-pptx@2.1.3`, HTML previews use MathJax `4.1.3` (preview only), and formulas use a native LaTeX → MathML → OMML pipeline (scheme B) with fail-closed behavior and no image downgrade. Export routes local resources through a controlled loopback server, rejects external network resources and keeps source-freeze verification. Visuals follow a CVPR×NeurIPS×TPAMI-inspired palette and academic three-line tables; presentation defaults are 15-minute doctoral depth, TYUT brand, 16:9, structured speakernotes and no per-page citation footer.
 
-**HTML-first (default delivery is HTML):** evidence ledger → natural pagination → semantic HTML/CSS → visual iteration with source fingerprints and page locks → explicit approval and freeze → editable PPTX conversion → structural and visual QA. Local helpers check approved source state and native OOXML content; see the skill for commands and limitations. The converter is pinned in the skill. Real conversion and LibreOffice rendering have passed for 12 English and 12 Chinese strict-design pages; OfficeCLI geometry, formula and table probes passed. The default design uses five semantic font sizes, fixed chrome, adaptive interiors and the original TYUT mark unless overridden. The public package requires the verified original asset locally. Standalone installation, private full branded conversion and PowerPoint desktop validation remain open; see the [acceptance record](tests/academic-paper-pptx/README.md).
+**HTML-first (default delivery is HTML):** evidence ledger → natural pagination → semantic HTML/CSS → visual iteration with source fingerprints and page locks → explicit approval and freeze → editable PPTX conversion → structural and visual QA. Local helpers check approved source state and native OOXML content; see the skill for commands and limitations. The converter is pinned in the skill. The default design uses five semantic font sizes, fixed chrome, adaptive interiors and the original TYUT mark unless overridden. The public package requires the verified original asset locally. **Windows PowerPoint desktop visual acceptance was not performed for V4.1.0-RC.1; structural checks never prove compatibility.** Standalone installation, private full branded conversion on the new pipeline and PowerPoint desktop validation remain open; see the [acceptance record](tests/academic-paper-pptx/README.md).
 
 Existing-deck edits use OfficeCLI first, then guarded python-pptx fallback. Guarded geometry, equation and table helpers verify scoped package changes; broader native editing requires independent verification. If unavailable, report the limitation rather than claiming support or silently rasterizing slides.
 
@@ -66,7 +66,7 @@ Existing-deck edits use OfficeCLI first, then guarded python-pptx fallback. Guar
 
 ## External converter
 
-The default HTML-to-PPTX adapter targets [Hasasasa/html-to-editable-pptx](https://github.com/Hasasasa/html-to-editable-pptx), an MIT-licensed project. Its upstream CLI and compatibility matrix are authoritative; this repository does not vendor or fork the converter.
+The default HTML-to-PPTX adapter targets `dom-to-pptx@2.1.3` (npm, MIT; CLI `dom-to-pptx-exporter`). MathJax `4.1.3` (npm, Apache-2.0) renders HTML previews only and is never exported as formulas. Native MathML → OMML conversion uses `mathml2omml@0.5.0` (LGPL-3.0-or-later). Upstream CLIs and compatibility matrices are authoritative; this repository does not vendor these packages.
 
 ## Maintenance
 

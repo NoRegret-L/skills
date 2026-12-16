@@ -10,6 +10,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 from urllib.parse import unquote, urlparse
+from urllib.request import url2pathname
 from pptx import Presentation
 from replace_equation import info, replace
 from replace_table import replace_table
@@ -22,14 +23,31 @@ def locate(pptx, measurement, source_dir, slide, asset, asset_sha):
     source=(source_dir/asset).resolve(strict=True)
     if not source.is_relative_to(source_dir) or digest(source)!=asset_sha:
         raise ValueError("Approved asset missing or changed: "+asset)
-    data=json.loads(Path(measurement).read_text(encoding="utf-8"))
     p=Presentation(str(pptx))
+    if not 1<=slide<=len(p.slides):
+        raise ValueError("Invalid slide number")
+    # V4.1 dom-to-pptx does not emit the legacy measurement cache. When it is
+    # absent, bind directly to the unique embedded picture whose bytes equal
+    # the approved scientific asset. This is stricter than screenshot-proxy
+    # binding: original figure bytes must survive conversion unchanged.
+    measurement_path=Path(measurement) if measurement else None
+    if measurement_path is None or not measurement_path.is_file():
+        shapes=[s for s in p.slides[slide-1].shapes
+                if hasattr(s,"image") and sha256(s.image.blob).hexdigest()==asset_sha]
+        if len(shapes)!=1:
+            raise ValueError("Expected a unique embedded original asset: "+asset)
+        s=shapes[0]
+        result=info(pptx,slide,s.name)
+        result.update({"asset":asset,"asset_sha256":asset_sha,
+                       "binding":"direct-original-bytes","shape_id":s.shape_id})
+        return result
+    data=json.loads(measurement_path.read_text(encoding="utf-8"))
     if len(data["slides"])!=len(p.slides) or not 1<=slide<=len(p.slides):
         raise ValueError("Measured and converted slide count mismatch")
     records=[]
     for rec in data["slides"][slide-1]["records"]:
         u=urlparse(rec.get("src",""))
-        if rec.get("kind")=="img" and u.scheme=="file" and not u.netloc and Path(unquote(u.path)).resolve()==source:
+        if rec.get("kind")=="img" and u.scheme=="file" and (not u.netloc or u.netloc=="localhost") and Path(url2pathname(unquote(u.path))).resolve()==source:
             records.append(rec)
     if len(records)!=1:
         raise ValueError("Expected a unique measured asset: "+asset)

@@ -76,15 +76,40 @@ def replace_table(source,output,slide,name,expected_sha,table_id,data,font_pt=14
         g=next(s for s in page.shapes if s.shape_id==g.shape_id)
     g.name=table_id
     g.table.first_row=False;g.table.horz_banding=False
-    for i,row in enumerate(data):
+    # Academic three-line table (V4.1): only top rule, header rule and bottom
+    # rule; no vertical rules and no colored cell shading. Header uses bold
+    # (best available emphasis); a revealed underline is the second-best
+    # fallback for renderers that drop bold. Never invent shading to encode
+    # emphasis on scientific data.
+    from pptx.oxml.ns import qn as _qn
+    def set_line(tcPr, side, width):
+        old=tcPr.find(_qn("a:"+side))
+        if old is not None:tcPr.remove(old)
+        el=etree.Element(_qn("a:"+side),nsmap={"a":A})
+        if width is None:
+            el.append(etree.SubElement(el,_qn("a:noFill")))
+        else:
+            el.set("w",str(width))
+            fill=etree.SubElement(el,_qn("a:solidFill"))
+            etree.SubElement(fill,_qn("a:srgbClr"),val="20242B")
+        tcPr.append(el)
+    tbl=g.table._tbl
+    for ri,row in enumerate(data):
         for j,value in enumerate(row):
-            c=g.table.cell(i,j);c.text=value;c.fill.solid()
-            c.fill.fore_color.rgb=RGBColor.from_string(("103A84" if i==0 else "F1F5F9" if i%2==0 else "FFFFFF") if design_style else "FFFFFF")
+            c=g.table.cell(ri,j);c.text=value;c.fill.solid()
+            c.fill.fore_color.rgb=RGBColor.from_string("FFFFFF")
             c.margin_left=c.margin_right=Pt(3);c.margin_top=c.margin_bottom=Pt(2)
             c.vertical_anchor=MSO_ANCHOR.MIDDLE
             para=c.text_frame.paragraphs[0];para.alignment=PP_ALIGN.LEFT if j==0 else PP_ALIGN.CENTER
-            r=para.runs[0];r.font.name="Arial";r.font.size=Pt(font_pt);r.font.bold=(i==0)
-            r.font.color.rgb=RGBColor.from_string(("FFFFFF" if i==0 else "20242B") if design_style else ("083F86" if i==0 else "20242B"))
+            r=para.runs[0];r.font.name="Arial";r.font.size=Pt(font_pt)
+            r.font.bold=(ri==0)
+            r.font.underline=(ri==0)
+            r.font.color.rgb=RGBColor.from_string("083F86" if ri==0 else "20242B")
+            tcPr=c._tc.get_or_add_tcPr()
+            for side in ("lnL","lnR"):
+                set_line(tcPr,side,None)
+            set_line(tcPr,"lnT",25400 if ri==0 else None)
+            set_line(tcPr,"lnB",25400 if ri==len(data)-1 else 12700 if ri==0 else None)
     g._element.find("./{%s}nvGraphicFramePr/{%s}cNvPr"%(P,P)).set("id",str(target.shape_id))
     target_id=target.shape_id
     target._element.getparent().replace(target._element,g._element)

@@ -100,6 +100,7 @@ def run(converter,output):
     receipt=output/"receipt.json";save_new(receipt,freeze(source,capture(source),"CI fixture only"))
     candidate=Path(export(source,receipt,converter,output/"export")["candidate"])
     measure=candidate.parent/"candidate_audit"/"_cache"/"measurements.json"
+    if not measure.is_file(): measure=None
     working=candidate.parent/"source";asset=source/"fixture-logo.png"
     digest=sha256(asset.read_bytes()).hexdigest()
     logo_names={};logo_report=[];current=candidate

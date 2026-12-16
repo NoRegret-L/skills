@@ -15,7 +15,8 @@
   --problem-red: #c00000;
   --term-highlight: #fff4a8;
   --rule: #d8dee8;
-  --font-sans: "Microsoft YaHei", "Noto Sans CJK SC", "Arial", sans-serif;
+  --font-sans: "Microsoft YaHei", "Arial", sans-serif;
+  --font-math: "Cambria Math", serif;
   --font-serif: "Noto Serif CJK SC", "Songti SC", serif;
 }
 * { box-sizing: border-box; }
@@ -73,10 +74,10 @@ html, body {
 .slide[data-layout="body"] > [data-component="body"] {min-width:0;min-height:0;overflow:hidden;display:flow-root}
 .slide[data-layout="body"] > [data-component="source"],.slide[data-layout="body"] > [data-component="page"] {display:flex;align-items:center;white-space:nowrap}
 .slide[data-layout="body"] > [data-component="page"] {justify-content:flex-end}
-.academic-table {border-collapse:collapse;font-size:var(--size-secondary);color:var(--ink)}
-.academic-table th {background:var(--brand-blue);color:white;font-weight:700}
-.academic-table th,.academic-table td {border-bottom:2px solid var(--rule);padding:10px 16px;text-align:left}
-.academic-table tbody tr:nth-child(even) {background:#F1F5F9}
+/* Academic three-line table: thick top/bottom rules, thin header rule, no vertical rules or row shading. */
+.academic-table {border-collapse:collapse;font-size:var(--size-secondary);color:var(--ink);border-top:2px solid var(--ink);border-bottom:2px solid var(--ink)}
+.academic-table th {font-weight:700;border-bottom:1px solid var(--ink)}
+.academic-table th,.academic-table td {border-left:0;border-right:0;padding:10px 16px;text-align:left}
 .academic-node {border:2px solid var(--academic-blue);background:white;color:var(--academic-blue);font-size:var(--size-secondary);padding:12px 18px}
 .academic-arrow {color:var(--academic-blue);font-size:var(--size-secondary);font-weight:700}
 .academic-cover-band {background:var(--brand-blue);color:white}

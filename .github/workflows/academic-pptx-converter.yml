@@ -4,20 +4,20 @@ on:
   push:
     branches: [main]
     paths:
-      - 'skills/academic-paper-pptx/scripts/export_deck.py'
-      - 'skills/academic-paper-pptx/scripts/deck_state.py'
-      - 'tests/academic-paper-pptx/run_converter_smoke.py'
-      - 'tests/academic-paper-pptx/fixtures/attention-smoke/**'
-      - '.github/workflows/academic-pptx-converter.yml'
+      - 'skills/academic-paper-pptx/**'
+      - 'tests/academic-paper-pptx/**'
       - 'requirements-ppt-integration.txt'
+      - 'requirements-npm.txt'
+      - '.github/workflows/academic-pptx-converter.yml'
+      - '.github/workflows/academic-pptx-*.yml'
   pull_request:
     paths:
-      - 'skills/academic-paper-pptx/scripts/export_deck.py'
-      - 'skills/academic-paper-pptx/scripts/deck_state.py'
-      - 'tests/academic-paper-pptx/run_converter_smoke.py'
-      - 'tests/academic-paper-pptx/fixtures/attention-smoke/**'
-      - '.github/workflows/academic-pptx-converter.yml'
+      - 'skills/academic-paper-pptx/**'
+      - 'tests/academic-paper-pptx/**'
       - 'requirements-ppt-integration.txt'
+      - 'requirements-npm.txt'
+      - '.github/workflows/academic-pptx-converter.yml'
+      - '.github/workflows/academic-pptx-*.yml'
   workflow_dispatch:
 
 permissions:
@@ -35,33 +35,30 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          repository: Hasasasa/html-to-editable-pptx
-          ref: 17c1dbb76e958543dc2741a7d50ca374354f33b7
-          path: .tools/html-to-editable-pptx
-          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
           cache: pip
           cache-dependency-path: |
             requirements-ppt-integration.txt
-            .tools/html-to-editable-pptx/requirements.txt
-      - name: Install converter and rendering dependencies
-        run: |
-          python -m pip install -r requirements-ppt-integration.txt -r .tools/html-to-editable-pptx/requirements.txt
-          sudo apt-get update -qq
-          sudo apt-get install -y libreoffice-impress poppler-utils fonts-liberation
+            requirements-npm.txt
       - uses: actions/cache@v4
         with:
-          path: ~/.cache/ms-playwright
-          key: playwright-ubuntu24.04-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('requirements-ppt-integration.txt') }}
+          path: |
+            ~/.npm
+            ~/.cache/ms-playwright
+          key: pptx-converter-deps-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('requirements-npm.txt', 'requirements-ppt-integration.txt') }}
+      - name: Install converter and rendering dependencies
+        run: |
+          python -m pip install -r requirements-ppt-integration.txt
+          npm install --prefix "$RUNNER_TEMP/pptx-tools" --no-audit --no-fund $(tr '\n' ' ' < requirements-npm.txt | sed 's/#.*//')
+          sudo apt-get update -qq
+          sudo apt-get install -y libreoffice-impress poppler-utils fonts-liberation
       - name: Ensure browser and OS dependencies
         run: python -m playwright install --with-deps chromium
       - name: Real approved HTML conversion and rendering smoke
         run: |
-          python tests/academic-paper-pptx/run_converter_smoke.py --converter .tools/html-to-editable-pptx --output "$RUNNER_TEMP/attention-smoke"
+          python tests/academic-paper-pptx/run_converter_smoke.py --converter "$RUNNER_TEMP/pptx-tools/node_modules/dom-to-pptx" --output "$RUNNER_TEMP/attention-smoke"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

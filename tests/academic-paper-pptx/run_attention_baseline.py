@@ -65,7 +65,35 @@ PAGES=[
 ]
 def sha(p): return sha256(Path(p).read_bytes()).hexdigest()
 
-def prepare(source,paper,katex,language='en',design_system=False):
+def mathjax_preview(engine_dir, latex, font_px, dest):
+    """Render LaTeX to a local preview PNG with the pinned MathJax 4 engine.
+
+    MathJax is a preview-only dependency. The canonical LaTeX stays in the
+    equation manifest and is exported to native OfficeMath separately, so no
+    raster formula can become a delivery artifact.
+    """
+    engine_dir = Path(engine_dir).resolve(strict=True)
+    script = engine_dir / "tex-svg.js"
+    if not script.is_file():
+        raise ValueError("MathJax 4 tex-svg.js missing under preview engine")
+    config = r"window.MathJax={tex:{inlineMath:[['\(','\)']]},svg:{fontCache:'local'}};"
+    body = r'\[' + latex.replace('<', '&lt;') + r'\]'
+    temp = dest.with_suffix('.html')
+    temp.write_text('<!doctype html><meta charset="utf-8"><style>body{margin:0;background:white}#math{display:inline-block;font-size:' + str(font_px) + 'px;padding:12px;color:#000}</style><script>' + config + '</script><script src="' + script.as_uri() + '"></script><div id="math">' + body + '</div>', encoding='utf-8')
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        try:
+            page = browser.new_page(device_scale_factor=2)
+            page.goto(temp.as_uri())
+            page.wait_for_function("document.querySelector('#math mjx-container')!==null", timeout=60000)
+            page.evaluate("document.fonts.ready")
+            page.locator('#math').screenshot(path=str(dest))
+        finally:
+            browser.close()
+    temp.unlink()
+
+
+def prepare(source,paper,preview_engine,language='en',design_system=False):
     pages,tables_spec=(PAGES_ZH,TABLES_ZH) if language=='zh' else (PAGES,TABLES)
     font='Noto Sans CJK SC' if language=='zh' else 'Arial'
     source.mkdir();assets=source/"assets";assets.mkdir()
@@ -79,22 +107,13 @@ def prepare(source,paper,katex,language='en',design_system=False):
             dest=assets/(name+".png");p.get_pixmap(matrix=fitz.Matrix(3,3),clip=clip,alpha=False).save(dest)
             figures.append({"asset":"assets/"+dest.name,"asset_sha256":sha(dest),"source":locator,
                             "paper_sha256":sha(paper),"clip_pdf_points":list(clip),"page":page+1})
-    # KaTeX produces local static HTML; render only the mathematical preview,
-    # keep canonical LaTeX in the equation manifest. Each preview is a single
-    # source image for the converter's exact screenshot binding.
-    formulas=[];katex=Path(katex).resolve()
+    # MathJax 4 produces only a local static preview; canonical LaTeX stays in
+    # the equation manifest and is exported to native OfficeMath separately.
+    # Each preview is one source image for the converter's exact screenshot binding.
+    formulas=[]
     for slide,eid,latex,locator in EQUATIONS:
-        rendered=subprocess.check_output(["node","-e","const k=require(process.argv[1]);process.stdout.write(k.renderToString(process.argv[2],{displayMode:true,throwOnError:true}));",str(katex/"dist/katex.js"),latex],text=True)
-        temp=assets/(eid+".html")
-        temp.write_text('<!doctype html><link rel="stylesheet" href="'+(katex/"dist/katex.min.css").as_uri()+'"><style>body{margin:0;background:white}#math{display:inline-block;font-size:'+str(42 if design_system else 48)+'px;padding:12px;color:#000}</style><div id="math">'+rendered+'</div>',encoding="utf-8")
         dest=assets/(eid+".png")
-        with sync_playwright() as p:
-            browser=p.chromium.launch()
-            page=browser.new_page(device_scale_factor=2)
-            page.goto(temp.as_uri());page.evaluate("document.fonts.ready")
-            page.locator("#math").screenshot(path=str(dest))
-            browser.close()
-        temp.unlink()
+        mathjax_preview(preview_engine,latex,42 if design_system else 48,dest)
         formulas.append({"preview_width_px":Image.open(dest).width/2,"slide":slide,"id":eid,"latex":latex,"source":locator,"asset":"assets/"+dest.name,"asset_sha256":sha(dest),"size_pt":21 if design_system else 24,"color":"000000"})
     tables=[]
     for slide,tid,locator,data in tables_spec:
@@ -182,9 +201,9 @@ p{margin:0 0 36px}p:last-child{margin-bottom:0}
     (source/"manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2),encoding="utf-8")
     return manifest
 
-def run(converter,paper,katex,output,language='en',design_system=False):
+def run(converter,paper,preview_engine,output,language='en',design_system=False):
     output=Path(output).resolve();output.mkdir(parents=True,exist_ok=False)
-    source=output/"source";manifest=prepare(source,paper,katex,language,design_system)
+    source=output/"source";manifest=prepare(source,paper,preview_engine,language,design_system)
     layout=check(source/"deck.html")
     (output/"layout.json").write_text(json.dumps(layout,ensure_ascii=False,indent=2))
     if layout["issues"]: raise RuntimeError("HTML layout failure: "+json.dumps(layout))
@@ -195,6 +214,7 @@ def run(converter,paper,katex,output,language='en',design_system=False):
     receipt=output/"fixture-receipt.json";save_new(receipt,freeze(source,capture(source),"CI fixture only; not user approval"))
     candidate=Path(export(source,receipt,converter,output/"export")["candidate"])
     measure=candidate.parent/"candidate_audit"/"_cache"/"measurements.json"
+    if not measure.is_file(): measure=None
     working=candidate.parent/"source"
     final,math_report=convert_math(candidate,measure,working,manifest,output/"math")
     final,table_report=convert_tables(final,measure,working,manifest,output/"tables")
@@ -238,7 +258,12 @@ def run(converter,paper,katex,output,language='en',design_system=False):
 
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
-    for k in ("converter","paper","katex","output"):p.add_argument("--"+k,required=True)
+    for k in ("converter","paper","output"):p.add_argument("--"+k,required=True)
+    p.add_argument("--preview-engine",dest="preview_engine")
+    p.add_argument("--katex",dest="legacy_katex",help="Deprecated KaTeX path; MathJax is the V4.1 preview engine")
     p.add_argument("--language",choices=("en","zh"),default="en")
     p.add_argument("--design-system",action="store_true",help="Exercise strict five-size design with full fixture")
-    a=p.parse_args();run(a.converter,a.paper,a.katex,a.output,a.language,a.design_system)
+    a=p.parse_args()
+    engine=a.preview_engine or a.legacy_katex
+    if not engine:p.error("--preview-engine <mathjax dir> is required")
+    run(a.converter,a.paper,engine,a.output,a.language,a.design_system)
