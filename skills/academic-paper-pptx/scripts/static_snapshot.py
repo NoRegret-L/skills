@@ -198,7 +198,9 @@ def snapshot_audit(source, snapshot_path, network_log):
         "blocked_external_count": len(blocked),
         "blocked_external": blocked,
         "allowed_request_count": len(network_log.get("allowed", [])),
-        "slide_count": len(re.findall(r'class="[^"]*\bslide\b', html)),
+        "slide_count": sum(
+            1 for c in re.findall(r'class="([^"]*)"', html)
+            if 'slide' in c.split()),
         "script_count": len(re.findall(r"<\s*script\b", html, re.I)),
         "mjx_count": len(re.findall(r"<mjx-container\b", html, re.I)),
         "network_log_source": network_log.get("source"),

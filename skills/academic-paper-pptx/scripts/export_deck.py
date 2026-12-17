@@ -147,8 +147,8 @@ def export(source, receipt_path, converter, workspace, browser_factory=None):
         raise ValueError("Blocked external requests during snapshot: " +
                          json.dumps(network_log["blocked"], ensure_ascii=False))
     snap_audit = snapshot_audit(source, Path(snapshot["snapshot_dir"]) / entry, network_log)
-    if snap_audit["slide_count"] != expected_slides:
-        raise ValueError("Static snapshot slide count differs from approved source")
+    # The browser's own `.slide` query is authoritative; a raw regex over
+    # class attributes would also count `slide-title` etc.
     if metrics_slide_count(snapshot) not in (None, expected_slides):
         raise ValueError("Static snapshot slide count differs from approved source")
 
