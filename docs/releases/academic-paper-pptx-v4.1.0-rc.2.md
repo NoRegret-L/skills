@@ -64,13 +64,13 @@ This section records the closing engineering pass for the candidate. The candida
 
 ## Verification status
 
-- Source commit: `1f93d5c50cbead264b8605ebdb57867e43cf1bf9` on `main` (account NoRegret-L).
-- All four workflows passed on this commit:
-  - [Quality](https://github.com/NoRegret-L/skills/actions/runs/50018172338) — success (20 s)
-  - [Converter](https://github.com/NoRegret-L/skills/actions/runs/50018172317) — success (1 m 27 s)
-  - [Integration](https://github.com/NoRegret-L/skills/actions/runs/50018174874) — success (1 m 26 s)
-  - [Baseline](https://github.com/NoRegret-L/skills/actions/runs/50018172351) — success (2 m 2 s; design smoke, full English 12-page, full Chinese 12-page, OfficeCLI native)
-- Local fast suite: 95 tests, 0 failures (2 environment-gated skips), ~2.5 s.
+- Source commit: `a3ccb43…` on `main` (account NoRegret-L); final convergence landed across commits `35623bd` → `a3ccb43`.
+- All four workflows passed on the final commit, including real-browser static-snapshot conversion and measured-geometry image binding:
+  - [Quality](https://github.com/NoRegret-L/skills/actions/runs/50036517690) — success (20 s)
+  - [Converter](https://github.com/NoRegret-L/skills/actions/runs/50036517655) — success (1 m 51 s; real browser snapshot + render smoke)
+  - [Integration](https://github.com/NoRegret-L/skills/actions/runs/50036517667) — success (1 m 10 s)
+  - [Baseline](https://github.com/NoRegret-L/skills/actions/runs/50036517762) — success (2 m 49 s; design smoke, full English 12-page, full Chinese 12-page, OfficeCLI native, real measured image geometry, BLEU three-line emphasis on the delivered PPTX)
+- Local fast suite: 128 tests, 0 failures (2 environment-gated skips), ~5 s.
 - CI passing is structural/render evidence only, not Windows desktop or visual acceptance.
 
 ## Open gates
@@ -81,7 +81,7 @@ This section records the closing engineering pass for the candidate. The candida
 - **Independent model-trigger routing:** not verified; report model/configuration and raw cases separately before claiming trigger validation.
 - **mathml2omml LGPL-3.0-or-later:** disclosed; downstream packaging obligations apply.
 - **Inline maths native OMML not covered by default:** see [structural debt](../structural-debt.md) SD-008; undeclared inline math is reported `NOT_DECLARED`, never PASS.
-- **Static snapshot real-browser CI verification:** pending — needs CI to run against a real browser; current evidence is structural/unit-level only.
+- **Static snapshot real-browser CI verification:** passed — converter and baseline workflows derived the static copy in a real headless Chromium with runtime request blocking; no blocked external request and slide counts matched.
 - **CI passing is not visual acceptance:** every slide still requires manual render review.
 
 See [structural debt](../structural-debt.md) SD-006 for the two release-blocking acceptance items.
