@@ -101,6 +101,34 @@ MEASURE = """() => {
   return {issues,pages};
 }"""
 
+IMAGE_MEASURE = """() => {
+  const slides = [...document.querySelectorAll('.slide')];
+  const images = [], issues = [];
+  const seen = new Set();
+  for (const slide of slides) {
+    const slide_id = slide.dataset.slideId;
+    if (!slide_id || seen.has(slide_id)) { issues.push('Missing or duplicate slide ID: '+slide_id); continue; }
+    seen.add(slide_id);
+    const sr = slide.getBoundingClientRect();
+    let ordinal = 0;
+    for (const img of slide.querySelectorAll('img')) {
+      ordinal += 1;
+      const r = img.getBoundingClientRect();
+      if (!img.complete || !img.naturalWidth) issues.push('Broken image: '+slide_id+':'+ordinal);
+      if (r.width <= 0 || r.height <= 0) issues.push('Invisible image: '+slide_id+':'+ordinal);
+      images.push({
+        slide_id: slide_id,
+        ordinal: ordinal,
+        src: img.getAttribute('src') || '',
+        data_image_id: img.getAttribute('data-image-id'),
+        rect_ltrb_css_px: [r.left - sr.left, r.top - sr.top, r.right - sr.left, r.bottom - sr.top],
+        natural_w_h: [img.naturalWidth, img.naturalHeight]
+      });
+    }
+  }
+  return {images, issues};
+}"""
+
 PLAN = """() => {
 """ + GEOMETRY + """
   const plans = [], issues = [];
@@ -163,6 +191,32 @@ def check(path, executable=None, plan=False):
             return result
         finally:
             browser.close()
+
+def measured_image_geometry(html_path, executable=None):
+    """Return browser-measured image geometry for each image in each slide.
+
+    Every result carries ``slide_id``, ``ordinal`` (1-based DOM order within the
+    slide), ``src``, ``data_image_id``, ``rect_ltrb_css_px`` relative to the
+    slide's top-left corner in fractional CSS px, and ``natural_w_h``. Local
+    file/data/blob sources only; external network access is blocked.
+    """
+    from playwright.sync_api import sync_playwright
+    path = Path(html_path).resolve(strict=True)
+    with sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=executable)
+        try:
+            page = browser.new_page(service_workers="block")
+            page.route("**/*", lambda route: route.continue_() if
+                       route.request.url.startswith(("file:", "data:")) else route.abort())
+            page.goto(path.as_uri(), wait_until="load")
+            page.evaluate("document.fonts.ready")
+            result = page.evaluate(IMAGE_MEASURE)
+            result["browser"] = browser.version
+            result["status"] = "FAIL" if result["issues"] else "PASS_LAYOUT_CHECK_ONLY"
+            return result
+        finally:
+            browser.close()
+
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)

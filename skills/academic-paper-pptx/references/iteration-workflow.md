@@ -23,7 +23,7 @@ Keep an untouched original and a dedicated working source directory containing d
 
 ## Export boundary
 
-After freeze, follow [export and QA](export-qa.md) for the pinned `dom-to-pptx@2.1.3` converter and mandatory checks. The new converter has no measurement cache or `.audited.html`; source approval is verified by the freeze receipt and a fresh `deck_state.py verify`. Always run a full final export. MathJax `4.1.3` renders formulas in the HTML preview only — never export its SVG/PNG as a formula; native OMML comes from the separate scheme-B pipeline.
+After freeze, follow [export and QA](export-qa.md) for the pinned `dom-to-pptx@2.1.3` converter and mandatory checks. The new converter has no measurement cache or `.audited.html`; source approval is verified by the freeze receipt and a fresh `deck_state.py verify`. Always run a full final export. MathJax `4.1.3` renders formulas in the HTML preview only — never export its SVG/PNG as a formula; native OMML comes from the separate scheme-B pipeline. The export derives a browser-loaded **static snapshot** from the frozen HTML: preview scripts/events are removed, MathJax's rendered layout is frozen and all slides are restored visible, while content and geometry are preserved and the approved source stays unchanged; a blocked network request or slide-count mismatch fails closed. This snapshot is for the converter only — it does not authorize untrusted scripts in the approved source.
 
 ## Limitations
 

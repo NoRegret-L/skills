@@ -110,7 +110,7 @@ def _load_manifest(source_dir):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def convert_math(pptx, measurement, source_dir, manifest, workspace):
+def convert_math(pptx, measurement, source_dir, manifest, workspace, measured=None):
     workspace = Path(workspace)
     workspace.mkdir(parents=True, exist_ok=False)
     current = Path(pptx)
@@ -119,7 +119,7 @@ def convert_math(pptx, measurement, source_dir, manifest, workspace):
     for i, e in enumerate(equations, 1):
         b = bind_one(current, source_dir, manifest, e["asset"],
                      replaced=tuple(x["asset"] for x in equations[:i - 1]),
-                     slide=e.get("slide"), image_id=e.get("image_id"))
+                     slide=e.get("slide"), image_id=e.get("image_id"), measured=measured)
         if b["slide"] != e["slide"]:
             raise ValueError("Equation slide mismatch: " + e["id"])
         mapped = info(str(current), e["slide"], b["name"])
@@ -133,7 +133,7 @@ def convert_math(pptx, measurement, source_dir, manifest, workspace):
     return current, report
 
 
-def convert_tables(pptx, measurement, source_dir, manifest, workspace):
+def convert_tables(pptx, measurement, source_dir, manifest, workspace, measured=None):
     workspace = Path(workspace)
     workspace.mkdir(parents=True, exist_ok=False)
     current = Path(pptx)
@@ -143,7 +143,7 @@ def convert_tables(pptx, measurement, source_dir, manifest, workspace):
     for i, t in enumerate(tables, 1):
         b = bind_one(current, source_dir, manifest, t["asset"],
                      replaced=already + [x["asset"] for x in tables[:i - 1]],
-                     slide=t.get("slide"), image_id=t.get("image_id"))
+                     slide=t.get("slide"), image_id=t.get("image_id"), measured=measured)
         if b["slide"] != t["slide"]:
             raise ValueError("Table slide mismatch: " + t["id"])
         mapped = info(str(current), t["slide"], b["name"])
@@ -181,7 +181,7 @@ def locate_figure(pptx, source_dir, manifest, asset, slide):
     return result
 
 
-def restore_figures(pptx, source_dir, manifest, figure_slides, workspace):
+def restore_figures(pptx, source_dir, manifest, figure_slides, workspace, measured=None):
     """Rebind and restore exact original bytes for scientific figures.
 
     Each figure is a native picture: OPC relationship restoration swaps in
@@ -199,7 +199,7 @@ def restore_figures(pptx, source_dir, manifest, figure_slides, workspace):
     for i, (slide, fig) in enumerate(zip(figure_slides, figures), 1):
         asset = fig["asset"]
         b = bind_one(current, source_dir, manifest, asset, replaced=already,
-                     slide=slide, image_id=fig.get("image_id"))
+                     slide=slide, image_id=fig.get("image_id"), measured=measured)
         if b["slide"] != slide:
             raise ValueError("Figure slide mismatch: " + asset)
         mapped = info(str(current), slide, b["name"])

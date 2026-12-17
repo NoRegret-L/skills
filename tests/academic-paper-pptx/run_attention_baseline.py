@@ -22,18 +22,33 @@ SKILL=HERE.parents[1]/"skills/academic-paper-pptx"
 sys.path.insert(0,str(SKILL/"scripts"))
 from deck_state import capture, freeze, save_new
 from export_deck import export
-from qa_html import check
+from qa_html import check, measured_image_geometry
 from qa_design import html_check,pptx_check
 from align_design_chrome import align
 from attention_design import render_design,map_design
 from map_converted_images import locate, locate_figure, convert_math, convert_tables, restore_figures
-from image_binding import verify_delivered_figures
-from speaker_notes import write_notes as write_speaker_notes
-from normalize_flat import normalize
-from check_rendered_math import check_rendered_math
+from table_style import table_preview_html, emphasis_manifest
+from table_style import verify_table_emphasis
 from replace_table import cells
-from qa_pptx_objects import inspect
-from qa_rendered_text import inspect as inspect_rendered_text
+from deliver_deck import deliver
+
+
+def table_emphasis_for(tid, data):
+    """Paper-grounded BLEU ranking from NeurIPS 2017 Tables 2 and 3.
+
+    The metric definition (BLEU, higher is better) and the exact values come
+    from the supplied Attention paper. No colour, threshold or position is
+    used to infer a winner. Ties are listed explicitly.
+    """
+    if tid == "tbl-translation":
+        best = ["28.4", "41.0"]        # big model (EN-DE / EN-FR)
+        second = ["27.3", "38.1"]      # base model
+    elif tid == "tbl-ablation":
+        best = ["25.8", "25.8"]        # 8 heads (base) and 16 heads, tied
+        second = ["25.7"]               # learned positions
+    else:
+        return None
+    return emphasis_manifest(data, "BLEU", "higher", best, second)
 
 # Formal NeurIPS 2017 version, not revised arXiv. Coordinates normalized from
 # the original page image, preserving diagram and labels; caption is separately cited.
@@ -119,17 +134,17 @@ def prepare(source,paper,preview_engine,language='en',design_system=False):
         formulas.append({"preview_width_px":Image.open(dest).width/2,"slide":slide,"id":eid,"latex":latex,"source":locator,"asset":"assets/"+dest.name,"asset_sha256":sha(dest),"size_pt":21 if design_system else 24,"color":"000000"})
     tables=[]
     for slide,tid,locator,data in tables_spec:
-        # Retain semantic HTML separately as an editable table source; the
-        # single preview image is a deterministic bridge to a native PPTX table.
+        # One SSOT: HTML preview and native PPTX share the three-line style and
+        # the explicit, paper-grounded BLEU ranking (higher is better). No
+        # blue header / grey banding leftovers.
+        emphasis = table_emphasis_for(tid, data)
+        markup = table_preview_html(data, 36 if design_system else 28, font, emphasis)
         temp=assets/(tid+".html");dest=assets/(tid+".png")
-        markup='<table>'+''.join('<tr>'+''.join(f'<{"th" if i==0 else "td"}>{escape(v)}</{"th" if i==0 else "td"}>' for v in row)+'</tr>' for i,row in enumerate(data))+'</table>'
-        style='body{margin:0;background:white;font:'+str(36 if design_system else 28)+'px '+font+'}table{border-collapse:collapse;width:690px;table-layout:fixed}th,td{padding:15px;border-bottom:1px solid #d8dee8;text-align:center}th{color:#083f86}th:first-child,td:first-child{text-align:left}'
-        if design_system:style+='th{background:#103A84;color:white}tr:nth-child(odd) td{background:#F1F5F9}'
-        temp.write_text('<!doctype html><style>'+style+'</style>'+markup,encoding="utf-8")
+        temp.write_text(markup, encoding="utf-8")
         with sync_playwright() as p:
             browser=p.chromium.launch();page=browser.new_page(device_scale_factor=2)
             page.goto(temp.as_uri());page.evaluate("document.fonts.ready");page.locator("table").screenshot(path=str(dest));browser.close()
-        tables.append({"slide":slide,"id":tid,"source":locator,"cells":data,"asset":"assets/"+dest.name,"asset_sha256":sha(dest),"semantic_html":"assets/"+temp.name,"font_pt":18 if design_system else 19,"design_style":design_system})
+        tables.append({"slide":slide,"id":tid,"source":locator,"cells":data,"asset":"assets/"+dest.name,"asset_sha256":sha(dest),"semantic_html":"assets/"+temp.name,"font_pt":18 if design_system else 19,"design_style":design_system,"emphasis":emphasis})
     theme=(SKILL/"references/academic-theme.css").read_text()
     if design_system:
         expectations,plans=render_design(source,theme,font,pages,formulas,tables,figures,language,EMPHASIS_ZH)
@@ -206,78 +221,36 @@ p{margin:0 0 36px}p:last-child{margin-bottom:0}
 def run(converter,paper,preview_engine,output,language='en',design_system=False):
     output=Path(output).resolve();output.mkdir(parents=True,exist_ok=False)
     source=output/"source";manifest=prepare(source,paper,preview_engine,language,design_system)
-    layout=check(source/"deck.html")
-    (output/"layout.json").write_text(json.dumps(layout,ensure_ascii=False,indent=2))
-    if layout["issues"]: raise RuntimeError("HTML layout failure: "+json.dumps(layout))
-    if design_system:
-        design_html=html_check(source/"deck.html")
-        (output/"html-design.json").write_text(json.dumps(design_html,ensure_ascii=False,indent=2))
-        if design_html["issues"]:raise RuntimeError("HTML design failure: "+json.dumps(design_html,ensure_ascii=False))
-    receipt=output/"fixture-receipt.json";save_new(receipt,freeze(source,capture(source),"CI fixture only; not user approval"))
-    candidate=Path(export(source,receipt,converter,output/"export")["candidate"])
-    measure=candidate.parent/"candidate_audit"/"_cache"/"measurements.json"
-    if not measure.is_file(): measure=None
-    working=candidate.parent/"source"
-    final,math_report=convert_math(candidate,measure,working,manifest,output/"math")
-    final,table_report=convert_tables(final,measure,working,manifest,output/"tables")
-    if design_system:
-        style=map_design(final,manifest["design_plans"])
-        (output/"style.json").write_text(json.dumps(style,ensure_ascii=False,indent=2))
-        aligned=output/"aligned.pptx";alignment=align(final,aligned,style);final=aligned
-        (output/"alignment.json").write_text(json.dumps(alignment,ensure_ascii=False,indent=2))
-    normalized=output/"attention-final.pptx"
-    flat_report=normalize(final,normalized);final=normalized
-    if design_system:
-        design_native=pptx_check(final,style)
-        (output/"native-design.json").write_text(json.dumps(design_native,ensure_ascii=False,indent=2))
-        if design_native["issues"]:raise RuntimeError("Native design failure: "+json.dumps(design_native,ensure_ascii=False))
-    final,figure_report=restore_figures(final,source,manifest,(5,6),output/"figures")
-    # The delivered deck must be the one with original figure bytes restored,
-    # not the pre-restoration normalized candidate.
-    shutil.copyfile(final,normalized);final=normalized
-    # Structured native speaker notes with adaptive duration, written on the
-    # delivered file after the last conversion step.
-    _notes={'presentation': {'duration_minutes': 15},
-            'notes': [{'slide_id': s.get('slide_id', f's{i:02}'),
-                       'sections': [{'label': '要点', 'items': s['text'][:3]}]}
-                      for i,s in enumerate(manifest['slides'],1)]}
-    _notes_path=output/'delivery-notes.json'
-    _notes_path.write_text(json.dumps(_notes,ensure_ascii=False),encoding='utf-8')
-    _noted=output/'with-notes.pptx'
-    write_speaker_notes(final,_noted,_notes_path)
-    shutil.copyfile(_noted,final)
-    # Gate: exact per-object figure identity and occurrence count (no any()).
-    _expected={(f['asset'],si):1 for f,si in zip(manifest['figures'],(5,6))}
-    _fig_check=verify_delivered_figures(final,source,manifest,_expected)
-    _notes_check=all('[建议时长' in _slide.notes_slide.notes_text_frame.text
-                     for _slide in Presentation(str(final)).slides)
-    if _fig_check['mismatches'] or not _notes_check:
-        raise RuntimeError("Final delivery gate failed: figures="+json.dumps(_fig_check)+" notes="+str(_notes_check))
-    result=inspect(final,manifest)
-    flat=inspect(final,manifest,flat_style=True)
-    (output/"report.json").write_text(json.dumps({"math":math_report,"tables":table_report,"flat_normalization":flat_report,"figures":figure_report,"structural":result,"flat_style":flat,"historical_v3_2":{"slides":12,"native_equations":4,"native_tables":2,"source_bitmaps":0},"new":{"slides":len(Presentation(str(final)).slides),"native_equations":4,"native_tables":sum(s.has_table for slide in Presentation(str(final)).slides for s in slide.shapes),"source_figures":2}},ensure_ascii=False,indent=2))
-    if result["issues"]: raise RuntimeError("PPTX structure failure: "+json.dumps(result))
-    prs=Presentation(str(final))
+    receipt=output/"fixture-receipt.json"
+    save_new(receipt,freeze(source,capture(source),"CI fixture only; not user approval"))
+    # Browser-measured source geometry makes per-image identity a real check.
+    measured=measured_image_geometry(source/"deck.html")
+    def align_fn(deck,m,ws):
+        style=map_design(deck,m["design_plans"])
+        aligned=ws/"aligned.pptx";r=align(deck,aligned,style)
+        return aligned,{"style":style,"alignment":r}
+    report=deliver(source,receipt,converter,output,manifest,"CI fixture approval",
+                   measured_geometry=measured,
+                   align_fn=align_fn if design_system else None,
+                   figure_slides=(5,6),
+                   expected_equations=manifest["equations"],
+                   expected_tables=manifest["tables"],
+                   extra_html_checks=((lambda p: html_check(p)) if design_system else ()))
+    # Real-baseline assertions on the delivered file, not on intermediates.
+    final=Path(report["final"]);deck=Presentation(str(final))
     for t in manifest["tables"]:
-        found=[s for s in prs.slides[t["slide"]-1].shapes if s.name==t["id"] and s.has_table]
-        if len(found)!=1 or cells(found[0])!=t["cells"]:raise ValueError("Table parity failure")
-    if sum(s.has_table for sl in prs.slides for s in sl.shapes)!=len(TABLES):raise ValueError("Unexpected table count")
-    with tempfile.TemporaryDirectory() as td:
-        subprocess.run(["libreoffice","-env:UserInstallation="+Path(td).as_uri(),"--headless","--convert-to","pdf","--outdir",str(output),str(final)],check=True,timeout=180)
-    pdf=output/(final.stem+".pdf")
-    with fitz.open(pdf) as doc:
-        if len(doc)!=len(manifest['slides']): raise AssertionError("Rendered page count mismatch")
-        for i,page in enumerate(doc,1):
-            page.get_pixmap(matrix=fitz.Matrix(1.2,1.2)).save(output/f"render-{i:02}.png")
-    rendered_text=inspect_rendered_text(pdf,manifest)
-    (output/"rendered-text.json").write_text(json.dumps(rendered_text,ensure_ascii=False,indent=2))
-    if rendered_text["issues"]:raise RuntimeError("Rendered text failure: "+json.dumps(rendered_text,ensure_ascii=False))
-    visibility=check_rendered_math(final,pdf,manifest["equations"])
-    (output/"formula-visibility.json").write_text(json.dumps(visibility,ensure_ascii=False,indent=2))
-    if visibility["issues"]:raise RuntimeError("Rendered native formula visibility failure: "+json.dumps(visibility))
-    # The strict style gate is not optional for release; keep artifacts on failure.
-    if flat["issues"]: raise RuntimeError("Strict default theme failure; see report.json")
-    print(json.dumps({"status":"PASS_BASELINE_STRUCTURAL_AND_RENDER_ONLY","language":language,"design_system":design_system,"pages":len(manifest["slides"]),"equations":len(EQUATIONS),"original_figures":len(FIGURES),"rendered_text":rendered_text["status"],"formula_visibility":visibility["status"],"renderer":visibility["renderer"],"visual_review":"PENDING","native_tables":len(TABLES),"table_parity":"STRUCTURAL_COUNT_AND_CONTENT_ONLY"}))
+        sh=[s for s in deck.slides[t["slide"]-1].shapes if s.name==t["id"] and s.has_table]
+        if len(sh)!=1:raise ValueError("Native table missing: "+t["id"])
+        if t.get("emphasis"):
+            v=verify_table_emphasis(sh[0],dict(t["emphasis"],cells=t["cells"]))
+            if v["status"]!="PASS":raise ValueError("Table emphasis mismatch: "+json.dumps(v))
+    print(json.dumps({"status":"PASS_BASELINE_STRUCTURAL_AND_RENDER_ONLY","language":language,
+        "design_system":design_system,"pages":report["slides"],
+        "equations":len(manifest["equations"]),"original_figures":len(manifest["figures"]),
+        "rendered_text":report.get("rendered_text"),"formula_visibility":report.get("formula_visibility"),
+        "renderer":report.get("renderer"),"visual_review":"PENDING",
+        "native_tables":len(manifest["tables"]),"table_parity":"STRUCTURAL_COUNT_CONTENT_AND_EMPHASIS"},
+        ensure_ascii=False))
 
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)

@@ -19,6 +19,7 @@ from pptx.util import Inches
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "skills/academic-paper-pptx/scripts"))
 import replace_table as rt
+import table_style as ts
 from replace_equation import info, A
 
 
@@ -242,6 +243,106 @@ class TableSemanticsTests(unittest.TestCase):
                                      r.get_or_add_rPr().get("u"))
                     self.assertEqual(get(a), get(b),
                                      "font style differs at %d,%d" % (ri, ci))
+
+    # --- Source-grounded real bilingual baseline (Attention Table 2 / Table 3) ---
+
+    def test_source_grounded_table2_emphasis_passes_verifier(self):
+        # Table 2: BLEU (higher is better). Big=28.4/41.0 is best,
+        # Base=27.3/38.1 is second. Both languages share the same ranking.
+        data = [["模型", "英德 BLEU", "英法 BLEU"],
+                ["基础模型", "27.3", "38.1"],
+                ["大模型", "28.4", "41.0"]]
+        em = ts.emphasis_manifest(data, "英德 BLEU", "higher",
+                                  ["28.4"], ["27.3"])
+        self.assertEqual(em, {"metric": "英德 BLEU", "direction": "higher",
+                              "best_rows": [2], "second_rows": [1]})
+        emphasis = dict(em, cells=data)
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            image = d / "t2.png"
+            Image.new("RGB", (300, 100), "white").save(str(image))
+            src, out = d / "s.pptx", d / "o.pptx"
+            m = _pptx_with_preview(src, image)
+            with patch("replace_table.shutil.which", return_value=None):
+                rt.replace_table(src, out, 1, "tbl", m["xml_sha256"], "tbl-1",
+                                 deepcopy(data), 18, "§6.1 Table 2", emphasis=em)
+            shape = next(s for s in Presentation(str(out)).slides[0].shapes
+                         if s.name == "tbl-1")
+            res = ts.verify_table_emphasis(shape, emphasis)
+            self.assertEqual(res, {"status": "PASS", "issues": []})
+            # HTML preview carries the same markers/style for the same manifest.
+            html = ts.table_preview_html(data, 36, "Microsoft YaHei", em)
+            self.assertIn('data-emphasis="best"', html)
+            self.assertIn('data-emphasis="second"', html)
+            self.assertNotIn("#103A84", html)
+            self.assertNotIn("#F1F5F9", html)
+
+    def test_source_grounded_table3_tie_and_second_passes_verifier(self):
+        # Table 3 (BLEU, higher better): 8-head(base)=25.8 and 16-head=25.8
+        # tie for best; learned positions=25.7 is second.
+        data = [["变体", "BLEU"],
+                ["1 头", "24.9"], ["4 头", "25.5"],
+                ["8 头（基础）", "25.8"], ["16 头", "25.8"],
+                ["32 头", "25.4"], ["学习式位置", "25.7"]]
+        em = ts.emphasis_manifest(data, "BLEU", "higher",
+                                  ["25.8"], ["25.7"])
+        self.assertEqual(em, {"metric": "BLEU", "direction": "higher",
+                              "best_rows": [3, 4], "second_rows": [6]})
+        emphasis = dict(em, cells=data)
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            image = d / "t3.png"
+            Image.new("RGB", (300, 100), "white").save(str(image))
+            src, out = d / "s.pptx", d / "o.pptx"
+            m = _pptx_with_preview(src, image)
+            with patch("replace_table.shutil.which", return_value=None):
+                rt.replace_table(src, out, 1, "tbl", m["xml_sha256"], "tbl-1",
+                                 deepcopy(data), 18, "§6.2 Table 3", emphasis=em)
+            shape = next(s for s in Presentation(str(out)).slides[0].shapes
+                         if s.name == "tbl-1")
+            res = ts.verify_table_emphasis(shape, emphasis)
+            self.assertEqual(res, {"status": "PASS", "issues": []})
+            tied = [shape.table.cell(r, 1).text_frame.paragraphs[0].runs[0] for r in (3, 4)]
+            for run in tied:
+                self.assertTrue(run.font.bold)
+                self.assertFalse(run.font.underline)
+            second = shape.table.cell(6, 1).text_frame.paragraphs[0].runs[0]
+            self.assertFalse(second.font.bold)
+            self.assertTrue(second.font.underline)
+
+    def test_verify_table_emphasis_fail_closed_on_wrong_style_lines_and_fill(self):
+        emphasis = {"metric": "BLEU", "direction": "higher",
+                    "best_rows": [3], "second_rows": [2], "cells": DATA}
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            _, shape, _ = _build(d, "verify-ok", emphasis={
+                "metric": "BLEU", "direction": "higher",
+                "best_rows": [3], "second_rows": [2]})
+            self.assertEqual(ts.verify_table_emphasis(shape, emphasis)["status"], "PASS")
+
+            # Wrong emphasis: best cell loses bold -> FAIL.
+            run = shape.table.cell(3, 1).text_frame.paragraphs[0].runs[0]
+            run.font.bold = False
+            bad = ts.verify_table_emphasis(shape, emphasis)
+            self.assertEqual(bad["status"], "FAIL")
+            self.assertTrue(any("best run" in i for i in bad["issues"]))
+            run.font.bold = True
+
+            # Colored fill -> FAIL.
+            tcPr = shape.table.cell(2, 1)._tc.get_or_add_tcPr()
+            fill = etree.SubElement(tcPr, qn("a:solidFill"))
+            etree.SubElement(fill, qn("a:srgbClr"), val="103A84")
+            bad = ts.verify_table_emphasis(shape, emphasis)
+            self.assertTrue(any("colored fill" in i for i in bad["issues"]))
+            tcPr.remove(fill)
+
+            # Wrong vertical rule -> FAIL.
+            tcPr = shape.table.cell(2, 1)._tc.get_or_add_tcPr()
+            ln = tcPr.find(qn("a:lnL"))
+            ln.remove(ln.find(qn("a:noFill")))
+            ln.set("w", str(ts.RULE_THIN))
+            bad = ts.verify_table_emphasis(shape, emphasis)
+            self.assertTrue(any("vertical rule" in i for i in bad["issues"]))
 
 
 if __name__ == "__main__":

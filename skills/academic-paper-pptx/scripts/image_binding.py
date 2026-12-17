@@ -19,6 +19,16 @@ reliable signals: ``data-image-id`` in approved HTML, manifest ``image_id``,
 and the ``domOrder`` token embedded by the converter in picture objectName.
 Position or first-match heuristics are never used. Fail closed otherwise.
 
+When a browser measurement is supplied (qa_html.measured_image_geometry),
+the authoritative geometry is the real ``getBoundingClientRect`` measured in
+the browser, converted with EMU_PER_PX (design-tokens.json). Each picture is
+verified on all four coordinates within GEOM_TOL_EMU (one CSS px, the maximum
+conversion/quantization error), and the measured rect -- never the PPTX
+dimensions themselves -- defines the aspect-ratio expectation. Identity is
+certified by browser rect + data-image-id + objectName domOrder; missing or
+contradictory evidence fails closed. Without a measurement the legacy
+source-natural-size path is preserved unchanged.
+
 This is a binding adapter only. It never claims the converted picture keeps
 original bytes; downstream restore/native conversion replaces the bytes with
 the approved original or a native object.
@@ -121,13 +131,57 @@ def parse_object_dom_order(name: str) -> int | None:
     return order if order > 0 else None
 
 
-def build_inventory(source_dir: Path, manifest: dict) -> list[dict]:
+def _measured_index(measured: dict | None) -> dict[tuple[str, int], dict] | None:
+    """Index browser measurements by (slide_id, ordinal), failing closed."""
+    if measured is None:
+        return None
+    issues = measured.get("issues") or []
+    if issues:
+        raise ValueError("Browser image measurement issues: " + "; ".join(map(str, issues)))
+    images = measured.get("images")
+    if not isinstance(images, list):
+        raise ValueError("Browser measurement has no images list")
+    index: dict[tuple[str, int], dict] = {}
+    for record in images:
+        key = (str(record.get("slide_id", "")), int(record.get("ordinal", 0)))
+        if key[1] < 1 or not key[0]:
+            raise ValueError("Invalid measured image identity: " + str(key))
+        if key in index:
+            raise ValueError("Duplicate browser measurement: " + str(key))
+        rect = record.get("rect_ltrb_css_px")
+        if not isinstance(rect, (list, tuple)) or len(rect) != 4:
+            raise ValueError("Invalid measured rect: " + str(key))
+        rect = [float(v) for v in rect]
+        if rect[2] <= rect[0] or rect[3] <= rect[1]:
+            raise ValueError("Degenerate measured rect: " + str(key))
+        index[key] = {
+            "slide_id": key[0],
+            "ordinal": key[1],
+            "src": str(record.get("src", "")),
+            "data_image_id": record.get("data_image_id"),
+            "rect_css_px": rect,
+            "rect_emu": [int(round(rect[0] * EMU_PER_PX)),
+                         int(round(rect[1] * EMU_PER_PX)),
+                         int(round((rect[2] - rect[0]) * EMU_PER_PX)),
+                         int(round((rect[3] - rect[1]) * EMU_PER_PX))],
+            "natural_w_h": list(record.get("natural_w_h") or []),
+        }
+    return index
+
+
+def build_inventory(source_dir: Path, manifest: dict,
+                    measured: dict | None = None) -> list[dict]:
     """Build the authoritative per-slide image inventory from approved HTML.
 
     Each record carries the stable per-occurrence ``img_id``. The same source
     asset may legitimately occur on multiple slides; a literal duplicate on the
     *same* slide is rejected at bind time because DOM/shape correspondence
     alone cannot tell the occurrences apart without identity signals.
+
+    With ``measured`` supplied, every browser image measurement must correspond
+    one-to-one to an HTML image occurrence: matching (slide_id, ordinal), raw
+    src, and data-image-id. Extra or missing measurements fail closed. Without
+    ``measured`` the legacy source-natural-size inventory is unchanged.
     """
     source_dir = Path(source_dir).resolve(strict=True)
     entry = manifest.get("entry", "deck.html")
@@ -149,8 +203,13 @@ def build_inventory(source_dir: Path, manifest: dict) -> list[dict]:
             if item.get("image_id"):
                 # (asset, slide) -> image_id; slide may be missing in legacy.
                 manifest_ids[(asset, str(item.get("slide", "")))] = item["image_id"]
+    measured_index = _measured_index(measured)
+    seen_html_ids: dict[tuple[str, str], str] = {}
     inventory: list[dict] = []
     for si, slide in enumerate(parser.slides, 1):
+        slide_id = slide["id"]
+        if measured_index is not None and not slide_id:
+            raise ValueError("Browser measurements require data-slide-id on every slide")
         for ordinal, img in enumerate(slide["imgs"], 1):
             src = img["src"]
             if src.startswith(("http://", "https://", "//", "data:")):
@@ -174,9 +233,13 @@ def build_inventory(source_dir: Path, manifest: dict) -> list[dict]:
             want = expected_sha.get(rel_norm)
             if want is not None and want != digest:
                 raise ValueError("Approved image changed: " + rel_norm)
-            slide_id = slide["id"]
             img_id = make_img_id(slide_id, ordinal)
             data_id = img["data_image_id"]
+            if measured_index is not None and data_id is not None:
+                id_key = (slide_id, data_id)
+                if id_key in seen_html_ids:
+                    raise ValueError("Duplicate image identity in approved HTML: " + data_id)
+                seen_html_ids[id_key] = img_id
             slide_no_key = "s%02d" % si
             want_id = (manifest_ids.get((rel_norm, slide_id)) or
                        manifest_ids.get((rel_norm, slide_no_key)) or
@@ -186,7 +249,7 @@ def build_inventory(source_dir: Path, manifest: dict) -> list[dict]:
                 raise ValueError(
                     "Image identity mismatch for %s: html=%s manifest=%s" %
                     (img_id, data_id, want_id))
-            inventory.append({
+            rec = {
                 "slide": si,
                 "slide_id": slide_id,
                 "ordinal": ordinal,
@@ -198,7 +261,24 @@ def build_inventory(source_dir: Path, manifest: dict) -> list[dict]:
                 "data_image_id": data_id,
                 "manifest_image_id": want_id,
                 "geom_tolerance_emu": GEOM_TOL_EMU,
-            })
+            }
+            if measured_index is not None:
+                m = measured_index.get((slide_id, ordinal))
+                if m is None:
+                    raise ValueError("Missing browser measurement for " + img_id)
+                if m["src"] != src:
+                    raise ValueError("Measured source mismatch for %s: html=%s browser=%s" %
+                                     (img_id, src, m["src"]))
+                if m["data_image_id"] != data_id:
+                    raise ValueError("Measured image identity mismatch for %s: html=%s browser=%s" %
+                                     (img_id, data_id, m["data_image_id"]))
+                rec["measured"] = m
+            inventory.append(rec)
+    if measured_index is not None:
+        accounted = {(r["slide_id"], r["ordinal"]) for r in inventory}
+        extra = sorted(k for k in measured_index if k not in accounted)
+        if extra:
+            raise ValueError("Browser measurements not in approved HTML: " + str(extra))
     return inventory
 
 
@@ -237,12 +317,40 @@ def ar_bounds(size: tuple[int, int], picture_width_emu: int) -> tuple[Fraction, 
     return Fraction(iw, ih) - delta / ih, Fraction(iw, ih) + delta / ih
 
 
-def _check_geometry(rec: dict, pic: dict) -> tuple[Fraction, Fraction]:
-    """Verify browser-derived quantization and return the derived AR bounds."""
+def _check_geometry(rec: dict, pic: dict,
+                    measured: dict | None = None) -> tuple[Fraction, Fraction]:
+    """Verify picture geometry against a browser measurement or source size.
+
+    With ``measured``, the browser rect is the only reference: all four coords
+    must agree within GEOM_TOL_EMU and the AR bounds derive from the measured
+    rect. The legacy path keeps source-natural-size quantization bounds.
+    """
     pw, ph = pic["geom"][2], pic["geom"][3]
     if pw <= 0 or ph <= 0:
         raise ValueError("Invalid picture geometry: " + rec["img_id"])
-    # A canvas coordinate is an integer CSS px times EMU_PER_PX (<=1px round).
+    if measured is not None:
+        expected = measured["rect_emu"]
+        for axis, want, got in zip(("left", "top", "width", "height"),
+                                   expected, pic["geom"]):
+            if abs(got - want) > GEOM_TOL_EMU:
+                raise ValueError(
+                    "Measured geometry mismatch (%s) for %s: pptx=%d browser=%d tol=%d" %
+                    (axis, rec["img_id"], got, want, GEOM_TOL_EMU))
+        if expected[2] <= 0 or expected[3] <= 0:
+            raise ValueError("Invalid measured geometry for " + rec["img_id"])
+        # Aspect ratio from the real measured rect, never from the PPTX shape
+        # itself and never from source natural pixels.
+        bounds = (Fraction(max(expected[2] - GEOM_TOL_EMU, 1),
+                           expected[3] + GEOM_TOL_EMU),
+                  Fraction(expected[2] + GEOM_TOL_EMU,
+                           max(expected[3] - GEOM_TOL_EMU, 1)))
+        actual_ar = Fraction(pw, ph)
+        if not (bounds[0] <= actual_ar <= bounds[1]):
+            raise ValueError(
+                "Measured aspect-ratio mismatch for %s: browser %sx%s EMU, pptx %sx%s" %
+                (rec["img_id"], expected[2], expected[3], pw, ph))
+        return bounds
+    # Legacy path: unchanged source-natural-size quantization verification.
     for value, axis in ((pw, "width"), (ph, "height")):
         q = value / EMU_PER_PX
         if abs(value - round(q) * EMU_PER_PX) > GEOM_TOL_EMU:
@@ -301,6 +409,51 @@ def _disambiguate(expected: list[dict], pictures: list[dict]):
     return pairing
 
 
+def _matches_measured(rec: dict, pic: dict) -> bool:
+    """True when a PPTX picture is within one px of its browser-measured rect."""
+    m = rec.get("measured")
+    if m is None:
+        return False
+    return all(abs(got - want) <= GEOM_TOL_EMU
+               for got, want in zip(pic["geom"], m["rect_emu"]))
+
+
+def _measured_candidates(rec: dict, pictures: list[dict]) -> list[dict]:
+    return [p for p in pictures if _matches_measured(rec, p)]
+
+
+def _disambiguate_measured(expected: list[dict], pictures: list[dict],
+                            allow_legacy_names: bool = False):
+    """Resolve equal-ratio pictures with browser geometry and identity signals.
+
+    A browser rect is a reliable signal only when it selects exactly one
+    picture per occurrence and every selected picture is used once. When an
+    occurrence carries a data-image-id, its objectName DOM ordinal must also
+    agree with the HTML ordinal (unless legacy names are explicitly allowed).
+    """
+    orders = [p["dom_order"] for p in pictures]
+    dom_ok = all(o is not None for o in orders) and \
+        sorted(orders) == sorted(r["ordinal"] for r in expected)
+    candidates = {r["img_id"]: _measured_candidates(r, pictures) for r in expected}
+    geom_ok = all(len(v) == 1 for v in candidates.values()) and \
+        len({v[0]["z"] for v in candidates.values()}) == len(pictures)
+    if dom_ok:
+        by_order = {p["dom_order"]: p for p in pictures}
+        pairing = [(r, by_order[r["ordinal"]]) for r in expected]
+    elif geom_ok:
+        pairing = [(r, candidates[r["img_id"]][0]) for r in expected]
+    else:
+        raise ValueError(
+            "Ambiguous equal-aspect images under browser measurement")
+    for rec, pic in pairing:
+        if rec["data_image_id"] is not None and not allow_legacy_names:
+            if pic["dom_order"] != rec["ordinal"]:
+                raise ValueError("Unverified image identity for " + rec["img_id"])
+        if not _matches_measured(rec, pic):
+            raise ValueError("Measured geometry mismatch for " + rec["img_id"])
+    return pairing
+
+
 def _ratios_overlap(a: dict, b: dict, pictures: list[dict]) -> bool:
     """Whether two records cannot be told apart from natural ratio alone."""
     # Equal natural aspect ratio is the conservative ambiguity trigger: the
@@ -313,7 +466,9 @@ def _ratios_overlap(a: dict, b: dict, pictures: list[dict]) -> bool:
 
 def bind(pptx: Path, source_dir: Path, manifest: dict,
          requested: Iterable[str] | None = None,
-         replaced: Iterable[str] = ()) -> dict:
+         replaced: Iterable[str] = (),
+         measured: dict | None = None,
+         allow_legacy_names: bool = False) -> dict:
     """Bind approved image occurrences to converted pictures, fail closed.
 
     ``requested`` limits bindings to listed source-relative asset paths. The
@@ -326,12 +481,15 @@ def bind(pptx: Path, source_dir: Path, manifest: dict,
       bindings       img_id -> authoritative picture identity
       by_asset       asset path -> [img_id, ...] (a path may recur)
       inventory      one record per image occurrence
+
+    ``measured`` enables browser-geometry verification; ``allow_legacy_names``
+    is only for tests that explicitly permit unparsable objectNames.
     """
     from pptx import Presentation
     pptx = Path(pptx).resolve(strict=True)
     source_dir = Path(source_dir).resolve(strict=True)
     pres = Presentation(str(pptx))
-    inv = build_inventory(source_dir, manifest)
+    inv = build_inventory(source_dir, manifest, measured=measured)
     replaced_set = set(replaced or ())
     requested_set = set(requested) if requested is not None else None
 
@@ -403,10 +561,20 @@ def bind(pptx: Path, source_dir: Path, manifest: dict,
             signals = [r["data_image_id"] for r in expected
                        if r["asset"] in repeats]
             dom_orders = [p["dom_order"] for p in pictures]
-            if not (all(x is not None for x in signals) and
-                    len(set(signals)) == len(signals) and
-                    all(o is not None for o in dom_orders) and
-                    sorted(dom_orders) == sorted(r["ordinal"] for r in expected)):
+            dom_ok = all(o is not None for o in dom_orders) and \
+                sorted(dom_orders) == sorted(r["ordinal"] for r in expected)
+            id_ok = (all(x is not None for x in signals) and
+                     len(set(signals)) == len(signals))
+            if measured is not None:
+                geom_ok = all(len(_measured_candidates(r, pictures)) == 1
+                              for r in expected) and \
+                    len({_measured_candidates(r, pictures)[0]["z"]
+                         for r in expected}) == len(pictures)
+                if not (dom_ok and (id_ok or geom_ok)):
+                    raise ValueError(
+                        "Repeated identical asset is ambiguous under measurement: " +
+                        repeats[0])
+            elif not (id_ok and dom_ok):
                 raise ValueError("Repeated identical asset is ambiguous: " + repeats[0])
 
         ratio_conflicts = [
@@ -416,16 +584,46 @@ def bind(pptx: Path, source_dir: Path, manifest: dict,
             if _ratios_overlap(expected[x], expected[y], pictures)
         ]
         if ratio_conflicts:
-            pairing = _disambiguate(expected, pictures)
+            pairing = (_disambiguate_measured(expected, pictures, allow_legacy_names)
+                       if measured is not None else _disambiguate(expected, pictures))
         else:
             pairing = list(zip(expected, pictures))
+            if measured is not None:
+                for rec, pic in pairing:
+                    if (rec["data_image_id"] is not None and not allow_legacy_names
+                            and pic["dom_order"] != rec["ordinal"]):
+                        raise ValueError("Unverified image identity for " + rec["img_id"])
+                    if not _matches_measured(rec, pic):
+                        raise ValueError("Measured geometry mismatch for " + rec["img_id"])
 
         for rec, pic in pairing:
             src = (source_dir / rec["asset"]).resolve(strict=True)
             if sha256_bytes(src.read_bytes()) != rec["sha256"]:
                 raise ValueError("Approved image changed: " + rec["asset"])
-            bounds = _check_geometry(rec, pic)
+            bounds = _check_geometry(rec, pic, rec.get("measured"))
             img_id = rec["img_id"]
+            if measured is not None:
+                bindings[img_id] = {
+                    "img_id": img_id,
+                    "slide": slide,
+                    "slide_id": rec["slide_id"],
+                    "ordinal": rec["ordinal"],
+                    "asset": rec["asset"],
+                    "asset_sha256": rec["sha256"],
+                    "source_size": rec["size"],
+                    "data_image_id": rec["data_image_id"],
+                    "name": pic["name"],
+                    "geometry_emu": pic["geom"],
+                    "image_id": rec["data_image_id"] or rec["manifest_image_id"],
+                    "measured_geometry_emu": list(rec["measured"]["rect_emu"]),
+                    "actual_geometry_emu": list(pic["geom"]),
+                    "object_name_dom_order": pic["dom_order"],
+                    "shape_index": pic["z"],
+                    "ar_bounds": [float(bounds[0]), float(bounds[1])],
+                    "binding": "browser-measured-geometry+dom-order",
+                }
+                by_asset.setdefault(rec["asset"], []).append(img_id)
+                continue
             bindings[img_id] = {
                 "img_id": img_id,
                 "slide": slide,
@@ -470,14 +668,16 @@ def _resolve_img_id(report: dict, asset: str, slide: int | None = None,
 
 def bind_one(pptx: Path, source_dir: Path, manifest: dict, asset: str,
              replaced: Iterable[str] = (), slide: int | None = None,
-             image_id: str | None = None) -> dict:
+             image_id: str | None = None, measured: dict | None = None,
+             allow_legacy_names: bool = False) -> dict:
     """Verify the full deck, then return one image occurrence's binding.
 
     Full verification is essential: binding a single picture in a multi-image
     slide only means something if every other picture on that slide still
     reconciles with its own source occurrence.
     """
-    report = bind(pptx, source_dir, manifest, replaced=replaced)
+    report = bind(pptx, source_dir, manifest, replaced=replaced,
+                  measured=measured, allow_legacy_names=allow_legacy_names)
     img_id = _resolve_img_id(report, asset, slide=slide, image_id=image_id)
     binding = dict(report["bindings"][img_id])
     binding["inventory"] = report["inventory"]

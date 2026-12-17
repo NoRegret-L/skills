@@ -77,10 +77,14 @@ html, body {
 .slide[data-layout="references"] > [data-style-role="title"] {position:absolute;left:192px;top:36px;width:1308px;height:91px;display:flex;align-items:center;color:#000;font-weight:700;line-height:1.15;white-space:nowrap;font-size:var(--size-title)}
 .slide[data-layout="references"] > [data-style-role="page"] {position:absolute;left:1758px;top:1030px;width:72px;height:40px;display:flex;align-items:center;justify-content:flex-end;color:var(--muted);font-size:var(--size-meta);white-space:nowrap}
 .slide[data-layout="references"] > [data-style-role="references"] {position:absolute;left:105px;top:156px;width:1710px;height:850px;overflow:hidden;color:var(--muted);font-size:var(--size-meta);display:flow-root}
-/* Academic three-line table: thick top/bottom rules, thin header rule, no vertical rules or row shading. */
+/* Academic three-line table: thick top/bottom rules, thin header rule, no vertical rules or row shading.
+   Ranking emphasis is font-only (best=bold, second=underline) and never colored; it must match
+   scripts/table_style.py and the PPTX writer in scripts/replace_table.py. */
 .academic-table {border-collapse:collapse;font-size:var(--size-secondary);color:var(--ink);border-top:2px solid var(--ink);border-bottom:2px solid var(--ink)}
 .academic-table th {font-weight:700;border-bottom:1px solid var(--ink)}
 .academic-table th,.academic-table td {border-left:0;border-right:0;padding:10px 16px;text-align:left}
+.academic-table [data-emphasis="best"] {font-weight:700}
+.academic-table [data-emphasis="second"] {text-decoration:underline}
 .academic-node {border:2px solid var(--academic-blue);background:white;color:var(--academic-blue);font-size:var(--size-secondary);padding:12px 18px}
 .academic-arrow {color:var(--academic-blue);font-size:var(--size-secondary);font-weight:700}
 .academic-cover-band {background:var(--brand-blue);color:white}

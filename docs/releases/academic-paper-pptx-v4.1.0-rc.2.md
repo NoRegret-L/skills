@@ -40,6 +40,17 @@ V4.1.0-RC.2 succeeds [V4.1.0-RC.1](academic-paper-pptx-v4.1.0-rc.1.md). All RC.1
 
 Converter `dom-to-pptx@2.1.3`; MathJax `4.1.3` preview only; scheme B native OMML (`latex2mathml==3.81.1` → `mathml2omml@0.5.0`); exact-original figure byte restoration; frozen-approval workflow; 删旧规新 quality gates.
 
+## Final engineering convergence
+
+This section records the closing engineering pass for the candidate. The candidate identity stays V4.1.0-RC.2; nothing here promotes it to stable.
+
+1. **Static export copy.** The approved HTML is unchanged. Local/inline preview scripts (MathJax 4.1.3, single-page preview, thumbnails, keyboard navigation, fullscreen) remain legal in the preview. At export, a browser-loaded derived static copy removes scripts and event attributes, freezes MathJax's already-rendered layout, and restores every slide to visible; content and geometry are preserved. The browser runtime route rejects every non-loopback / non-data / non-blob / non-file request and logs it; a blocked request or a slide-count mismatch fails closed. Added `static_snapshot.py` and tests. The regex source scan still rejects external URLs, iframe, `javascript:`, `@import` and `expression` — untrusted scripts are not allowed.
+2. **Image identity and geometry.** `qa_html` adds browser-measured `getBoundingClientRect` geometry (`IMAGE_MEASURE` / `measured_image_geometry`). `image_binding` verifies each image on every coordinate within one CSS px using measured geometry (`EMU_PER_PX=6350`), with a verifiable `data-image-id` ↔ manifest `image_id` ↔ PPTX `objectName` DOM-order mapping; it no longer accepts mere ID presence plus order. Anything uncertain fails closed. Original image bytes, shape identity, z-order and aspect ratio are unchanged. Added a negative case in `test_image_geometry.py`.
+3. **Three-line table consistency.** `run_attention_baseline.py` drops the old blue-header and gray banding rules. New `table_style.py` is the single contract: HTML preview and PPTX use the same three-line style, best = bold, second = underline. Ranking comes only from an explicit BLEU (`higher`) manifest: Table 2 large models 28.4/41.0 best, base 27.3/38.1 second; Table 3 8-head/16-head 25.8 tied best, learned positional 25.7 second. The real bilingual baseline verifies emphasis on the delivered PPTX via `verify_table_emphasis`. OfficeCLI and python-pptx paths stay identical; unit tests distinguish patch simulation from a real run.
+4. **Unified delivery entrypoint.** New `scripts/deliver_deck.py`. Production and baseline share the same sequence: freeze → static export copy → HTML QA → dom-to-pptx → native OMML → three-line tables → original-image restoration → native notes → final structure and render QA. The final gate targets the actually delivered `final.pptx` (exact image identity/count, notes, native tables/formulas/structure/flat). `run_attention_baseline.py` now only prepares inputs, calls deliver and asserts; it does not duplicate orchestration.
+5. **Inline-math boundary.** Display equations are native OMML. Inline math variables in body text remain ordinary text and are not covered by display-equation tests. A shape declared in `manifest.inline_math` must carry native `m:oMath` or delivery fails closed; otherwise the report stays `inline_math_status=NOT_DECLARED` and no coverage is claimed. Recorded as structural debt SD-008.
+6. **Two skips verified.** `test_omml_math.RealIntegrationTests` requires `PPTX_OMML_INTEGRATION=1` (it previously ran for real locally with `x^2+y` → `m:sSup` when dependencies are present); `test_toolchain_pins` MathJax version check requires `MATHJAX_DIR`. Both are environment gates, not defects.
+
 ## Pinned dependencies
 
 | Package | Version | License | Role |
@@ -69,6 +80,8 @@ Converter `dom-to-pptx@2.1.3`; MathJax `4.1.3` preview only; scheme B native OMM
 - **Isolated installation:** smoke test pending.
 - **Independent model-trigger routing:** not verified; report model/configuration and raw cases separately before claiming trigger validation.
 - **mathml2omml LGPL-3.0-or-later:** disclosed; downstream packaging obligations apply.
+- **Inline maths native OMML not covered by default:** see [structural debt](../structural-debt.md) SD-008; undeclared inline math is reported `NOT_DECLARED`, never PASS.
+- **Static snapshot real-browser CI verification:** pending — needs CI to run against a real browser; current evidence is structural/unit-level only.
 - **CI passing is not visual acceptance:** every slide still requires manual render review.
 
 See [structural debt](../structural-debt.md) SD-006 for the two release-blocking acceptance items.
