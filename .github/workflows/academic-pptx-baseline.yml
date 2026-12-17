@@ -19,8 +19,6 @@ jobs:
   full-attention:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
-    env:
-      PPTX_MATHML2OMML: ${{ runner.temp }}/pptx-tools/node_modules/mathml2omml/dist/index.js
     steps:
       - uses: actions/checkout@v4
         with:
@@ -57,6 +55,8 @@ jobs:
           python -m unittest discover -s tests/academic-paper-pptx -p test_rendered_text.py
       - name: Real default design system conversion
         if: ${{ !cancelled() }}
+        env:
+          PPTX_MATHML2OMML: ${{ runner.temp }}/pptx-tools/node_modules/mathml2omml/dist/index.js
         run: python tests/academic-paper-pptx/run_design_smoke.py --converter "$RUNNER_TEMP/pptx-tools/node_modules/dom-to-pptx" --output "$RUNNER_TEMP/design-smoke"
       - uses: actions/upload-artifact@v4
         if: always()
@@ -67,9 +67,13 @@ jobs:
           retention-days: 7
       - name: Full academic baseline
         if: ${{ !cancelled() }}
+        env:
+          PPTX_MATHML2OMML: ${{ runner.temp }}/pptx-tools/node_modules/mathml2omml/dist/index.js
         run: python tests/academic-paper-pptx/run_attention_baseline.py --converter "$RUNNER_TEMP/pptx-tools/node_modules/dom-to-pptx" --paper "$RUNNER_TEMP/attention.pdf" --preview-engine "$RUNNER_TEMP/pptx-tools/node_modules/mathjax" --output "$RUNNER_TEMP/attention-baseline" --design-system
       - name: Full Chinese academic baseline
         if: ${{ !cancelled() }}
+        env:
+          PPTX_MATHML2OMML: ${{ runner.temp }}/pptx-tools/node_modules/mathml2omml/dist/index.js
         run: python tests/academic-paper-pptx/run_attention_baseline.py --converter "$RUNNER_TEMP/pptx-tools/node_modules/dom-to-pptx" --paper "$RUNNER_TEMP/attention.pdf" --preview-engine "$RUNNER_TEMP/pptx-tools/node_modules/mathjax" --output "$RUNNER_TEMP/attention-zh" --language zh --design-system
       - uses: actions/upload-artifact@v4
         if: always()
