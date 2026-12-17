@@ -28,6 +28,8 @@ class FlatTableTests(unittest.TestCase):
                 with self.assertRaises(ValueError):replace_table(a,b,1,target.name,"bad","tbl-1",data,14,"Table 2")
                 r=replace_table(a,b,1,target.name,m["xml_sha256"],"tbl-1",data,14,"Table 2")
             self.assertEqual(r["writer"],"python-pptx")
+            self.assertEqual(r["emphasis_status"],"NO_RANKING_BASIS")
+            self.assertEqual(r["emphasis_counts"],{"best":0,"second":0})
             self.assertEqual(a.read_bytes(),original)
             self.assertEqual(cells(Presentation(b).slides[0].shapes[1]),data)
             with zipfile.ZipFile(a) as z,zipfile.ZipFile(b) as w:
@@ -61,7 +63,7 @@ class FlatTableTests(unittest.TestCase):
                 self.assertEqual(srgb.get("val"),"FFFFFF")
                 for side in ("lnL","lnR"):
                     self.assertIsNotNone(tcPr.find(_q("a:"+side)+"/"+_q("a:noFill")))
-            # Header run gets bold + underline (best and second-best emphasis).
+            # Header run is bold (structural emphasis only), never underlined.
             first=sh.table.cell(0,0).text_frame.paragraphs[0].runs[0]
             self.assertTrue(first.font.bold)
-            self.assertTrue(first.font.underline)
+            self.assertFalse(first.font.underline)

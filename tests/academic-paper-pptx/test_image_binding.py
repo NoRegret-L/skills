@@ -13,6 +13,14 @@ sys.path.insert(0, str(SCRIPTS))
 import image_binding as ib
 
 
+def _binding(rep, asset):
+    """Resolve one binding by asset, checking it occurs exactly once."""
+    ids = rep["by_asset"].get(asset, [])
+    if len(ids) != 1:
+        raise AssertionError("Expected one occurrence of %s, got %s" % (asset, ids))
+    return rep["bindings"][ids[0]]
+
+
 def _html(slides):
     return "<html><body>" + "".join(
         '<section class="slide" data-slide-id="s%02d">%s</section>' %
@@ -60,8 +68,8 @@ class BindingTests(unittest.TestCase):
         _, m = self.inventory_setup(slides)
         self.deck_from_slides(self.d/"deck.pptx", slides)
         rep = ib.bind(self.d/"deck.pptx", self.d, m)
-        self.assertEqual(set(rep["bindings"]), {"assets/a.png", "assets/b.png"})
-        self.assertEqual(rep["bindings"]["assets/b.png"]["slide"], 2)
+        self.assertEqual(set(rep["by_asset"]), {"assets/a.png", "assets/b.png"})
+        self.assertEqual(_binding(rep, "assets/b.png")["slide"], 2)
 
     def test_multiple_images_one_slide(self):
         slides = [["assets/a.png", "assets/b.png"]]
@@ -69,8 +77,8 @@ class BindingTests(unittest.TestCase):
                                                    "assets/b.png": (80, 60)})
         self.deck_from_slides(self.d/"deck.pptx", slides)
         rep = ib.bind(self.d/"deck.pptx", self.d, m)
-        self.assertEqual(rep["bindings"]["assets/a.png"]["ordinal"], 1)
-        self.assertEqual(rep["bindings"]["assets/b.png"]["ordinal"], 2)
+        self.assertEqual(_binding(rep, "assets/a.png")["ordinal"], 1)
+        self.assertEqual(_binding(rep, "assets/b.png")["ordinal"], 2)
 
     def test_reencoded_and_resampled_bind(self):
         slides = [["assets/a.png"]]
@@ -78,7 +86,10 @@ class BindingTests(unittest.TestCase):
         self.deck_from_slides(self.d/"deck.pptx", slides,
                               geometries={(0, 0): (100000, 100000, 600000, 300000)})
         rep = ib.bind(self.d/"deck.pptx", self.d, m)
-        self.assertEqual(rep["bindings"]["assets/a.png"]["binding"], "dom-order+zorder+aspect")
+        self.assertEqual(_binding(rep, "assets/a.png")["binding"],
+                         "dom-order+zorder+quantized-ar")
+        bounds = _binding(rep, "assets/a.png")["ar_bounds"]
+        self.assertTrue(bounds[0] <= 2.0 <= bounds[1])
 
     def test_repeated_identical_bytes_fail_closed(self):
         slides = [["assets/a.png", "assets/a.png"]]
@@ -92,7 +103,7 @@ class BindingTests(unittest.TestCase):
         _, m = self.inventory_setup(slides,
               sizes={"assets/a.png": (100, 50), "assets/b.png": (100, 50)})
         self.deck_from_slides(self.d/"deck.pptx", slides)
-        with self.assertRaisesRegex(ValueError, "Ambiguous same-aspect"):
+        with self.assertRaisesRegex(ValueError, "Ambiguous equal-aspect"):
             ib.bind(self.d/"deck.pptx", self.d, m)
 
     def test_reversed_order_same_aspect_fails(self):
@@ -165,8 +176,8 @@ class BindingTests(unittest.TestCase):
         # After a is converted to a native object, only b remains a picture.
         self.deck_from_slides(self.d/"deck.pptx", [["assets/b.png"]])
         rep = ib.bind(self.d/"deck.pptx", self.d, m, replaced=["assets/a.png"])
-        self.assertEqual(set(rep["bindings"]), {"assets/b.png"})
-        self.assertEqual(rep["bindings"]["assets/b.png"]["ordinal"], 2)
+        self.assertEqual(set(rep["by_asset"]), {"assets/b.png"})
+        self.assertEqual(_binding(rep, "assets/b.png")["ordinal"], 2)
 
 
 if __name__ == "__main__":

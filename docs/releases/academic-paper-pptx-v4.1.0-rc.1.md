@@ -41,3 +41,9 @@
 - **CI passing is not visual acceptance.** CI confirms structure/policy only; every slide still needs manual render review.
 - **Final delivered artifact evidence** (Baseline run 50006057738, `attention-full-baseline` artifact, delivery deck `attention-final.pptx`): both research figures `assets/architecture.png` and `assets/attention.png` occur exactly once in the delivered PPTX as byte-for-byte exact matches (exact source SHA-256); native OMML=4, native tables=2, slides=12; `report.json` records every figure as `PASS_IMAGE_RESTORE_STRUCTURE_ONLY`. `run_attention_baseline.py` writes the restored deck back to `attention-final.pptx` and enforces a gate that every research figure is an exact byte match (SHA-256) in the delivered PPTX.
 - **CI run URL / source SHA:** recorded above — final commit `14ab23485f50aa5d68a309643ca7badd8cf862e5` with runs 50006057654 / 50006057740 / 50006057858 / 50006057738, all success.
+
+---
+
+## V4.1.0-RC.2 (candidate)
+
+V4.1.0-RC.2 succeeds RC.1. It remains a **candidate, not stable**. The RC.1 evidence above is retained verbatim and is not restated here; RC.2 changes and gates are recorded in the dedicated [V4.1.0-RC.2 release note](academic-paper-pptx-v4.1.0-rc.2.md). RC.1 verified capabilities remain inherited. No new CI run URL or source SHA is asserted for RC.2 (pending).

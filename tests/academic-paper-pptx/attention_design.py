@@ -26,7 +26,7 @@ body{font-family:FONT,sans-serif}
 .outline{max-width:1520px;margin:auto}
 .outline p{margin:0 0 58px;line-height:1.4}
 .chapter{color:var(--academic-blue);font-weight:700}
-.special-source{position:absolute;left:105px;bottom:20px;margin:0}
+
 .fixture-body{display:flex!important;align-items:center;gap:48px}
 .copy{flex:1;min-width:0;line-height:1.35}
 .copy p{margin:0 0 30px}.copy p:last-child{margin-bottom:0}
@@ -39,10 +39,11 @@ body{font-family:FONT,sans-serif}
     expectations=[];plans=[]
     for i,(original_title,section,locator,paras) in enumerate(pages,1):
         title=EN_TITLES.get(i,original_title) if language=="en" else original_title
-        layout="cover" if i==1 else "contents" if i==2 else "body"
+        is_ref=(i==len(pages))
+        layout="cover" if i==1 else "contents" if i==2 else "references" if is_ref else "body"
         kind="side" if i in (5,6,10,11) else "formula-page" if i in (7,8) else ""
-        source_text=("Vaswani et al., NeurIPS 2017 · "+locator) if i>2 else locator
-        labels={} if i<3 else {"number":f"{i-2:02}","title":title,"section":section,"source":source_text,"page":f"{i-2:02}"}
+        reference_text=" · ".join(["Vaswani et al., NeurIPS 2017 · Attention Is All You Need",title,*paras])
+        labels={} if i<3 else ({"title":title} if is_ref else {"number":f"{i-2:02}","title":title,"section":section,"page":f"{i-2:02}"})
         plan={"layout":layout,"brand":"none","labels":labels,"text_roles":[]}
         def add_text(role,text):
             plan["text_roles"].append((role,text))
@@ -53,38 +54,42 @@ body{font-family:FONT,sans-serif}
         elif layout=="contents":
             html.append(f'<h1 class="contents-title" data-style-role="title">{escape(title)}</h1><div class="outline">')
             add_text("title",title)
+        elif layout=="references":
+            html.append(f'<h1 data-style-role="title">{escape(title)}</h1>')
         else:
             for slot in ("number_bg","number","title","section","header_rule"):
                 if slot in labels:
                     html.append(f'<div data-component="{slot}" data-style-role="{COMPONENT_ROLES[slot]}">{escape(labels[slot])}</div>')
                 else:html.append(f'<div data-component="{slot}"></div>')
             html.append('<div data-component="body" class="slide-body fixture-body"><div class="copy">')
-        for j,t in enumerate(paras,1):
-            role="secondary" if i==1 and j==1 else "body"
-            content=escape(t)
-            if language=="zh":
-                for phrase,em in emphasis.items():
-                    content=content.replace(escape(phrase),f'<span class="emphasis-{em}">{escape(phrase)}</span>')
-            prefix=f'<span class="chapter">{j:02}　</span>' if i==2 else ""
-            html.append(f'<p data-style-role="{role}" data-source-id="s{i:02}-p{j}">{prefix}{content}</p>')
-            add_text(role,f"{j:02}　{t}" if i==2 else t)
-        for e in formulas:
-            if e["slide"]==i:
-                html.append(f'<img class="math" data-style-role="equation" style="width:{e["preview_width_px"]}px" data-equation-id="{e["id"]}" src="{e["asset"]}" alt="{escape(e["latex"],quote=True)}">')
-        html.append('</div>')
-        if i in (5,6):
-            f=figures[i-5]
-            html.append(f'<img class="fig {"arch" if i==5 else ""}" data-source-id="fig-{i}" src="{f["asset"]}" alt="{escape(f["source"])}">')
-        for t in tables:
-            if t["slide"]==i:
-                html.append(f'<img class="fig" data-style-role="table" data-source-id="{t["id"]}" src="{t["asset"]}" alt="{escape(t["source"])}" style="width:690px">')
+        if layout!="references":
+            for j,t in enumerate(paras,1):
+                role="secondary" if i==1 and j==1 else "body"
+                content=escape(t)
+                if language=="zh":
+                    for phrase,em in emphasis.items():
+                        content=content.replace(escape(phrase),f'<span class="emphasis-{em}">{escape(phrase)}</span>')
+                prefix=f'<span class="chapter">{j:02}　</span>' if i==2 else ""
+                html.append(f'<p data-style-role="{role}" data-source-id="s{i:02}-p{j}">{prefix}{content}</p>')
+                add_text(role,f"{j:02}　{t}" if i==2 else t)
+            for e in formulas:
+                if e["slide"]==i:
+                    html.append(f'<img class="math" data-style-role="equation" style="width:{e["preview_width_px"]}px" data-equation-id="{e["id"]}" src="{e["asset"]}" alt="{escape(e["latex"],quote=True)}">')
+            html.append('</div>')
+            if i in (5,6):
+                f=figures[i-5]
+                html.append(f'<img class="fig {"arch" if i==5 else ""}" data-source-id="fig-{i}" src="{f["asset"]}" alt="{escape(f["source"])}">')
+            for t in tables:
+                if t["slide"]==i:
+                    html.append(f'<img class="fig" data-style-role="table" data-source-id="{t["id"]}" src="{t["asset"]}" alt="{escape(t["source"])}" style="width:690px">')
         if layout=="body":
             html.append('</div><div data-component="footer_rule"></div>')
-            for slot in ("source","page"):
-                html.append(f'<div data-component="{slot}" data-style-role="{COMPONENT_ROLES[slot]}">{escape(labels[slot])}</div>')
+            html.append(f'<div data-component="page" data-style-role="page">{escape(labels["page"])}</div>')
+        elif layout=="references":
+            html.append(f'<p data-style-role="references">{escape(reference_text)}</p>')
+            add_text("references",reference_text)
         else:
-            html.append(f'<p class="special-source" data-style-role="source">{escape(source_text)}</p>')
-            add_text("source",source_text)
+            pass
         html.append('</section>')
         expectations.append({"text":[title,*paras],"equations":[e["id"] for e in formulas if e["slide"]==i]})
         plan["equations"]=[e["id"] for e in formulas if e["slide"]==i]

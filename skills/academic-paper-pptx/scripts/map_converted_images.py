@@ -16,7 +16,7 @@ from urllib.request import url2pathname
 
 from pptx import Presentation
 
-from image_binding import bind, bind_one
+from image_binding import bind, bind_one, verify_delivered_figures
 from replace_equation import info, replace
 from replace_table import replace_table
 
@@ -99,7 +99,7 @@ def locate(pptx, measurement, source_dir, slide, asset, asset_sha, geometry=None
 
 def _locate_by_manifest(pptx, source_dir, asset, slide):
     m = {"entry": "deck.html", "slides": []}
-    b = bind_one(pptx, source_dir, m, asset)
+    b = bind_one(pptx, source_dir, m, asset, slide=slide)
     if b["slide"] != slide:
         raise ValueError("Wrong slide identity for " + asset)
     return b
@@ -118,7 +118,8 @@ def convert_math(pptx, measurement, source_dir, manifest, workspace):
     equations = manifest["equations"]
     for i, e in enumerate(equations, 1):
         b = bind_one(current, source_dir, manifest, e["asset"],
-                     replaced=tuple(x["asset"] for x in equations[:i - 1]))
+                     replaced=tuple(x["asset"] for x in equations[:i - 1]),
+                     slide=e.get("slide"), image_id=e.get("image_id"))
         if b["slide"] != e["slide"]:
             raise ValueError("Equation slide mismatch: " + e["id"])
         mapped = info(str(current), e["slide"], b["name"])
@@ -126,7 +127,7 @@ def convert_math(pptx, measurement, source_dir, manifest, workspace):
         result = replace(current, output, e["slide"], b["name"], mapped["xml_sha256"],
                          e["id"], e["latex"], e["source"], e["size_pt"], e["color"])
         report.append({"mapping": {k: b[k] for k in
-                      ("slide", "name", "asset", "asset_sha256", "binding")},
+                      ("img_id", "slide", "name", "asset", "asset_sha256", "binding")},
                        "replacement": result})
         current = output
     return current, report
@@ -141,16 +142,18 @@ def convert_tables(pptx, measurement, source_dir, manifest, workspace):
     already = [x["asset"] for x in manifest["equations"]]
     for i, t in enumerate(tables, 1):
         b = bind_one(current, source_dir, manifest, t["asset"],
-                     replaced=already + [x["asset"] for x in tables[:i - 1]])
+                     replaced=already + [x["asset"] for x in tables[:i - 1]],
+                     slide=t.get("slide"), image_id=t.get("image_id"))
         if b["slide"] != t["slide"]:
             raise ValueError("Table slide mismatch: " + t["id"])
         mapped = info(str(current), t["slide"], b["name"])
         output = workspace / f"table-{i:02}.pptx"
         result = replace_table(current, output, t["slide"], b["name"], mapped["xml_sha256"],
                                t["id"], t["cells"], t["font_pt"], t["source"],
-                               design_style=t.get("design_style", False))
+                               design_style=t.get("design_style", False),
+                               emphasis=t.get("emphasis"))
         report.append({"mapping": {k: b[k] for k in
-                      ("slide", "name", "asset", "asset_sha256", "binding")},
+                      ("img_id", "slide", "name", "asset", "asset_sha256", "binding")},
                        "replacement": result})
         current = output
     return current, report
@@ -161,7 +164,10 @@ def locate_figure(pptx, source_dir, manifest, asset, slide):
     from restore_image import restore_picture
     already = [x["asset"] for x in manifest["equations"]] + \
               [x["asset"] for x in manifest.get("tables", [])]
-    b = bind_one(pptx, source_dir, manifest, asset, replaced=already)
+    b = bind_one(pptx, source_dir, manifest, asset, replaced=already,
+                 slide=slide, image_id=next(
+                     (f.get("image_id") for f in manifest["figures"]
+                      if f["asset"] == asset and f.get("image_id")), None))
     if b["slide"] != slide:
         raise ValueError("Figure slide mismatch: " + asset)
     page = Presentation(str(pptx)).slides[slide - 1]
@@ -192,7 +198,8 @@ def restore_figures(pptx, source_dir, manifest, figure_slides, workspace):
     figures = manifest["figures"]
     for i, (slide, fig) in enumerate(zip(figure_slides, figures), 1):
         asset = fig["asset"]
-        b = bind_one(current, source_dir, manifest, asset, replaced=already)
+        b = bind_one(current, source_dir, manifest, asset, replaced=already,
+                     slide=slide, image_id=fig.get("image_id"))
         if b["slide"] != slide:
             raise ValueError("Figure slide mismatch: " + asset)
         mapped = info(str(current), slide, b["name"])
@@ -200,7 +207,8 @@ def restore_figures(pptx, source_dir, manifest, figure_slides, workspace):
         r = restore_picture(current, output, slide, b["name"],
                             mapped["xml_sha256"], str(Path(source_dir)/asset),
                             fig["asset_sha256"], target_geometry=None)
-        report.append({"asset": asset, "binding": b["binding"],
+        report.append({"asset": asset, "img_id": b["img_id"],
+                       "binding": b["binding"],
                        "slide": slide, "restore": r})
         current = output
     return current, report

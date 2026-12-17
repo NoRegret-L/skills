@@ -33,7 +33,7 @@ html, body {
 .emphasis-result { color: var(--result-orange); font-weight: 700; }
 .emphasis-problem { color: var(--problem-red); font-weight: 700; }
 .term-highlight { background: var(--term-highlight); }
-.source-note { color: var(--muted); font-size: var(--size-meta); }
+.references-note { color: var(--muted); font-size: var(--size-meta); }
 .slide, .slide * { box-shadow: none !important; text-shadow: none !important; }
 
 /* Compatibility shell for historical fixtures; new default uses data-layout below. */
@@ -49,9 +49,9 @@ html, body {
 [data-style-role="title"] {font-size:var(--size-title);font-weight:700}
 [data-style-role="body"],[data-style-role="subheading"],[data-style-role="number"],[data-style-role="equation"] {font-size:var(--size-body)}
 [data-style-role="secondary"],[data-style-role="table"],[data-style-role="diagram"] {font-size:var(--size-secondary)}
-[data-style-role="section"],[data-style-role="caption"],[data-style-role="source"],[data-style-role="page"] {font-size:var(--size-meta)}
+[data-style-role="section"],[data-style-role="caption"],[data-style-role="references"],[data-style-role="page"] {font-size:var(--size-meta)}
 [data-style-role="subheading"] {color:var(--academic-blue);font-weight:700}
-[data-style-role="caption"],[data-style-role="source"],[data-style-role="page"] {color:var(--muted)}
+[data-style-role="caption"],[data-style-role="references"],[data-style-role="page"] {color:var(--muted)}
 /* The fixed chrome leaves one content area; it does not impose a grid inside it. */
 .slide[data-layout="body"] {padding:0}
 .slide[data-layout="body"] > [data-component] {position:absolute;margin:0;box-sizing:border-box}
@@ -63,7 +63,6 @@ html, body {
 .slide[data-layout="body"] > [data-component="header_rule"] {left:190px;top:137px;width:1640px;height:3px}
 .slide[data-layout="body"] > [data-component="body"] {left:105px;top:156px;width:1710px;height:850px}
 .slide[data-layout="body"] > [data-component="footer_rule"] {left:102px;top:1022px;width:1728px;height:2px}
-.slide[data-layout="body"] > [data-component="source"] {left:105px;top:1030px;width:1635px;height:40px}
 .slide[data-layout="body"] > [data-component="page"] {left:1758px;top:1030px;width:72px;height:40px}
 .slide[data-layout="body"] > [data-component="number"] {display:flex;align-items:center;justify-content:center;color:white;font-weight:700}
 .slide[data-layout="body"] > [data-component="title"] {display:flex;align-items:center;color:#000;font-weight:700;line-height:1.15;white-space:nowrap}
@@ -72,8 +71,12 @@ html, body {
 .slide[data-layout="body"] > [data-component="header_rule"] {background:var(--brand-blue)}
 .slide[data-layout="body"] > [data-component="footer_rule"] {background:var(--rule)}
 .slide[data-layout="body"] > [data-component="body"] {min-width:0;min-height:0;overflow:hidden;display:flow-root}
-.slide[data-layout="body"] > [data-component="source"],.slide[data-layout="body"] > [data-component="page"] {display:flex;align-items:center;white-space:nowrap}
-.slide[data-layout="body"] > [data-component="page"] {justify-content:flex-end}
+.slide[data-layout="body"] > [data-component="page"] {display:flex;align-items:center;justify-content:flex-end;white-space:nowrap}
+/* References live only on the single final references slide. */
+.slide[data-layout="references"] {padding:0}
+.slide[data-layout="references"] > [data-style-role="title"] {position:absolute;left:192px;top:36px;width:1308px;height:91px;display:flex;align-items:center;color:#000;font-weight:700;line-height:1.15;white-space:nowrap;font-size:var(--size-title)}
+.slide[data-layout="references"] > [data-style-role="page"] {position:absolute;left:1758px;top:1030px;width:72px;height:40px;display:flex;align-items:center;justify-content:flex-end;color:var(--muted);font-size:var(--size-meta);white-space:nowrap}
+.slide[data-layout="references"] > [data-style-role="references"] {position:absolute;left:105px;top:156px;width:1710px;height:850px;overflow:hidden;color:var(--muted);font-size:var(--size-meta);display:flow-root}
 /* Academic three-line table: thick top/bottom rules, thin header rule, no vertical rules or row shading. */
 .academic-table {border-collapse:collapse;font-size:var(--size-secondary);color:var(--ink);border-top:2px solid var(--ink);border-bottom:2px solid var(--ink)}
 .academic-table th {font-weight:700;border-bottom:1px solid var(--ink)}

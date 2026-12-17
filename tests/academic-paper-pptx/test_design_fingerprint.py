@@ -23,7 +23,7 @@ class DesignFingerprintTests(unittest.TestCase):
         filled = slide.shapes.add_textbox(Inches(1), Inches(2), Inches(3), Inches(1))
         filled.name = "filled"
         filled.text = "Evidence"
-        for idx, slot in enumerate(["number", "title", "section", "source", "page",
+        for idx, slot in enumerate(["number", "title", "section", "page",
                                      "number_bg", "header_rule", "footer_rule"]):
             extra = slide.shapes.add_textbox(Inches(1), Inches(3 + idx), Inches(3), Inches(0.4))
             extra.name = "chrome-" + slot
@@ -59,7 +59,7 @@ class DesignFingerprintTests(unittest.TestCase):
         # 对照：若改用 .text，CI 环境会改变 XML；本机可能不变，故只断言 helper 稳定。
 
     def test_stale_mapping_detected(self):
-        slots = ["number", "title", "section", "source", "page",
+        slots = ["number", "title", "section", "page",
                  "number_bg", "header_rule", "footer_rule"]
         components = {slot: "chrome-" + slot for slot in slots}
         body = {
@@ -73,6 +73,26 @@ class DesignFingerprintTests(unittest.TestCase):
         with self.assertRaises(ValueError) as ctx:
             align(self.src, out, manifest)
         self.assertIn("Stale mapping", str(ctx.exception))
+
+    def test_references_gate_and_fingerprint_not_mutated_by_reads(self):
+        refs = Path(self.td.name) / "refs.pptx"
+        p = Presentation()
+        p.slide_width = 12192000; p.slide_height = 6858000
+        slide = p.slides.add_slide(p.slide_layouts[6])
+        sh = slide.shapes.add_textbox(Inches(1), Inches(1), Inches(3), Inches(1))
+        from pptx.util import Pt
+        sh.name = "refs"; sh.text = "Vaswani et al., NeurIPS 2017"
+        sh.text_frame.paragraphs[0].runs[0].font.size = Pt(15)
+        before = fingerprint(sh)
+        frame_text(sh); fingerprint(sh); frame_text(sh)
+        self.assertEqual(fingerprint(sh), before)
+        p.save(str(refs))
+        from qa_design import pptx_check
+        manifest = {"slides": [{"layout": "references", "components": {},
+                                 "roles": {"refs": "references"}, "text": {}}]}
+        self.assertEqual(pptx_check(refs, manifest)["status"], "PASS_DESIGN_CONTRACT_ONLY")
+        manifest["slides"][0]["roles"] = {}
+        self.assertEqual(pptx_check(refs, manifest)["status"], "FAIL")
 
 
 if __name__ == "__main__":

@@ -24,7 +24,7 @@
     "diagram": 18,
     "section": 15,
     "caption": 15,
-    "source": 15,
+    "references": 15,
     "page": 15
   },
   "colors": {
@@ -86,12 +86,6 @@
       1022,
       1728,
       2
-    ],
-    "source": [
-      105,
-      1030,
-      1635,
-      40
     ],
     "page": [
       1758,

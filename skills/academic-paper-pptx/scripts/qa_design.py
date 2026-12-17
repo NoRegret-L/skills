@@ -10,21 +10,23 @@ TOKENS=json.loads((Path(__file__).resolve().parents[1]/"references/design-tokens
 ROLES=TOKENS["font_pt"]
 SLOTS=TOKENS["slots"]
 CANVAS=TOKENS["canvas"]
-COMPONENT_ROLES={"number":"number","title":"title","section":"section","source":"source","page":"page"}
+COMPONENT_ROLES={"number":"number","title":"title","section":"section","page":"page"}
 REQUIRED=set(SLOTS)-{"logo"}
 CHROME_FILL={"number_bg":"103A84","header_rule":"103A84","footer_rule":"D8DEE8"}
-CHROME_TEXT={"number":"FFFFFF","title":"000000","section":"083F86","source":"687386","page":"687386"}
+CHROME_TEXT={"number":"FFFFFF","title":"000000","section":"083F86","page":"687386"}
+VALID_LAYOUTS=("body","cover","contents","divider","references")
 
 HTML_CHECK="""(contract) => {
  const issues=[], slides=[...document.querySelectorAll('.slide')], brands=new Set();
- const roles=contract.font_pt, slots=contract.slots, labels={number:'number',title:'title',section:'section',source:'source',page:'page'};
- let number=0;
+ const roles=contract.font_pt, slots=contract.slots, labels={number:'number',title:'title',section:'section',page:'page'};
+ let number=0, referenceSlides=0;
+ if(!('references' in roles))issues.push('tokens: missing references role');
  const fail=(id,reason)=>issues.push(id+': '+reason);
  if(!slides.length)issues.push('No slides');
  for(const s of slides){
   const id=s.dataset.slideId||'(missing ID)',layout=s.dataset.layout,r=s.getBoundingClientRect();
   if(r.width!==contract.canvas.width_px||r.height!==contract.canvas.height_px)fail(id,'Wrong design canvas');
-  if(!['body','cover','contents','divider'].includes(layout))fail(id,'Explicit layout required');
+  if(!['body','cover','contents','divider','references'].includes(layout))fail(id,'Explicit layout required');
   const walker=document.createTreeWalker(s,NodeFilter.SHOW_TEXT);
   for(let t=walker.nextNode();t;t=walker.nextNode()){
    if(!t.textContent.trim())continue;
@@ -41,11 +43,23 @@ HTML_CHECK="""(contract) => {
    const role=n.dataset.styleRole;
    if(!(role in roles)||parseFloat(getComputedStyle(n).fontSize)!==2*roles[role])fail(id,'Wrong role base size: '+role);
   }
+  if(layout==='references'){
+   referenceSlides++;
+   const refs=[...s.querySelectorAll('[data-style-role="references"]')];
+   if(refs.length!==1)fail(id,'Expected exactly one references role');
+   else{
+    if(!refs[0].textContent.trim())fail(id,'Empty references text');
+    if(parseFloat(getComputedStyle(refs[0]).fontSize)!==2*roles.references)fail(id,'Wrong references size');
+   }
+   if(s.querySelector('[data-component="source"],[data-style-role="source"]'))fail(id,'Legacy source component on references page');
+   continue;
+  }
   if(layout!=='body'){
    const role=layout==='cover'?'cover':'title';
    if(s.querySelectorAll('[data-style-role="'+role+'"]').length!==1)fail(id,'Expected one primary title');
    continue;
   }
+  if(s.querySelector('[data-component="source"],[data-style-role="source"]'))fail(id,'Per-page source is forbidden on body slides');
   number++;const brand=s.dataset.brand;brands.add(brand);
   if(!['none','authorized'].includes(brand))fail(id,'Explicit brand authorization state required');
   const wanted=Object.keys(slots).filter(k=>k!=='logo'||brand==='authorized');
@@ -56,7 +70,7 @@ HTML_CHECK="""(contract) => {
    if(v.some((x,i)=>x!==slots[k][i]))fail(id,'Incorrect fixed slot '+k+': '+v.join(','));
    if(k in labels&&(n.dataset.styleRole!==labels[k]||!n.textContent.trim()))fail(id,'Incorrect component role/text '+k);
    const fill={number_bg:'brand',header_rule:'brand',footer_rule:'rule'}[k];
-   const ink={number:'paper',title:'000000',section:'mechanism',source:'muted',page:'muted'}[k];
+   const ink={number:'paper',title:'000000',section:'mechanism',page:'muted'}[k];
    const rgb=hex=>'rgb('+[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)).join(', ')+')';
    if(fill&&getComputedStyle(n).backgroundColor!==rgb(contract.colors[fill]))fail(id,'Wrong component fill '+k);
    if(ink&&getComputedStyle(n).color!==rgb(ink==='000000'?'#000000':contract.colors[ink]))fail(id,'Wrong component text color '+k);
@@ -67,6 +81,7 @@ HTML_CHECK="""(contract) => {
   for(const n of s.querySelectorAll('[data-component]'))if(n.parentElement!==s||!wanted.includes(n.dataset.component))fail(id,'Unexpected or nested fixed component');
  }
  if(brands.size>1)issues.push('Inconsistent brand mode');
+ if(referenceSlides>1)issues.push('Expected at most one references page');
  return {issues,slides:slides.length};
 }"""
 
@@ -99,7 +114,7 @@ def pptx_check(path,manifest):
     for i,(slide,spec) in enumerate(zip(p.slides,expected),1):
         def fail(message):issues.append(f"Slide {i}: {message}")
         roles=spec.get("roles",{});layout=spec.get("layout")
-        if layout not in ("body","cover","contents","divider"):fail("Missing explicit layout")
+        if layout not in VALID_LAYOUTS:fail("Missing explicit layout")
         shapes={}
         for sh in slide.shapes:
             if sh.name in shapes:fail("Ambiguous shape name "+sh.name)
@@ -129,10 +144,19 @@ def pptx_check(path,manifest):
                 for mr in node.iter(qn("m:r")):
                     rp=mr.find(qn("a:rPr"))
                     if rp is None or rp.get("sz")!=str(want*100):fail("Incorrect or inherited math base size "+name)
+        if layout=="references":
+            ref_names=[name for name,role in roles.items() if role=="references"]
+            if len(ref_names)!=1:fail("Expected exactly one references role")
+            else:
+                text=" ".join(shapes[ref_names[0]].text.split()) if ref_names[0] in shapes and shapes[ref_names[0]].has_text_frame else ""
+                if not text:fail("Empty native references text")
+            continue
         if layout!="body":
             primary="cover" if layout=="cover" else "title"
             if list(roles.values()).count(primary)!=1:fail("Expected one primary title")
             continue
+        legacy=[name for name,role in roles.items() if role=="source"]
+        if legacy:fail("Legacy source role on body slide "+",".join(legacy))
         number+=1;brand=spec.get("brand");brands.add(brand)
         if brand not in ("none","authorized"):fail("Missing brand mode")
         components=spec.get("components",{})

@@ -40,7 +40,65 @@ def table_from_cli(source,slide,name,geometry,data):
             raise ValueError("OfficeCLI table data mismatch")
         return deepcopy(matches[0]._element),None
 
-def replace_table(source,output,slide,name,expected_sha,table_id,data,font_pt=14,source_locator="",design_style=False):
+def _validate_emphasis(emphasis,data):
+    """Validate a caller-supplied ranking manifest.
+
+    Rankings must come from evidence or an explicit table-semantics manifest;
+    this module never derives them from numbers, colours or positions.
+    """
+    if not isinstance(emphasis,dict):
+        raise ValueError("emphasis must be a dict")
+    direction=emphasis.get("direction")
+    if direction not in ("higher","lower"):
+        raise ValueError("emphasis.direction must be 'higher' or 'lower'")
+    if not isinstance(emphasis.get("metric"),str) or not emphasis["metric"].strip():
+        raise ValueError("emphasis.metric is required")
+    nrows=len(data);ncols=len(data[0])
+    def normalize(items,label):
+        if items is None:
+            return set()
+        if not isinstance(items,list) or not items:
+            raise ValueError("emphasis.%s must be a non-empty list when provided"%label)
+        result=set()
+        for item in items:
+            if isinstance(item,bool) or not isinstance(item,int):
+                raise ValueError("emphasis.%s entries must be integer row indices"%label)
+            if not 1<=item<nrows:
+                raise ValueError("emphasis.%s row index %d is not a data row"%(label,item))
+            result.add(item)
+        return result
+    def normalize_cells(items,label):
+        if items is None:
+            return set()
+        if not isinstance(items,list) or not items:
+            raise ValueError("emphasis.%s must be a non-empty list when provided"%label)
+        result=set()
+        for item in items:
+            if (not isinstance(item,(list,tuple)) or len(item)!=2
+                    or any(isinstance(v,bool) or not isinstance(v,int) for v in item)):
+                raise ValueError("emphasis.%s entries must be [row, col] pairs"%label)
+            r,c=item
+            if not 1<=r<nrows or not 0<=c<ncols:
+                raise ValueError("emphasis.%s cell [%d, %d] is out of range"%(label,r,c))
+            result.add((r,c))
+        return result
+    best_rows=normalize(emphasis.get("best_rows"),"best_rows")
+    second_rows=normalize(emphasis.get("second_rows"),"second_rows")
+    best_cells=normalize_cells(emphasis.get("best_cells"),"best_cells")
+    second_cells=normalize_cells(emphasis.get("second_cells"),"second_cells")
+    if not (best_rows or best_cells):
+        raise ValueError("emphasis needs best_rows or best_cells")
+    if best_rows & second_rows or best_cells & second_cells:
+        raise ValueError("best and second ranking must not overlap")
+    use_rows=bool(best_rows or second_rows)
+    use_cells=bool(best_cells or second_cells)
+    if use_rows and use_cells:
+        raise ValueError("row and cell ranking must not be mixed")
+    return {"direction":direction,"metric":emphasis["metric"],
+            "best_rows":best_rows,"second_rows":second_rows,
+            "best_cells":best_cells,"second_cells":second_cells}
+
+def replace_table(source,output,slide,name,expected_sha,table_id,data,font_pt=14,source_locator="",design_style=False,emphasis=None):
     source,output=Path(source).resolve(strict=True),Path(output).resolve()
     if source==output or output.exists():raise FileExistsError("Use a new output")
     if not re.fullmatch(r"[A-Za-z0-9_-]+",table_id) or not source_locator.strip():
@@ -48,6 +106,7 @@ def replace_table(source,output,slide,name,expected_sha,table_id,data,font_pt=14
     if not isinstance(data,list) or len(data)<2 or not data[0] or any(not isinstance(r,list) or len(r)!=len(data[0]) or any(not isinstance(x,str) for x in r) for r in data):
         raise ValueError("Rectangular string data with header and body required")
     if not 0<font_pt<=400:raise ValueError("Invalid font size")
+    ranking=_validate_emphasis(emphasis,data) if emphasis is not None else None
     p=Presentation(str(source))
     if not 1<=slide<=len(p.slides):raise ValueError("Invalid slide")
     page=p.slides[slide-1];matches=[s for s in page.shapes if s.name==name]
@@ -76,12 +135,17 @@ def replace_table(source,output,slide,name,expected_sha,table_id,data,font_pt=14
         g=next(s for s in page.shapes if s.shape_id==g.shape_id)
     g.name=table_id
     g.table.first_row=False;g.table.horz_banding=False
-    # Academic three-line table (V4.1): only top rule, header rule and bottom
-    # rule; no vertical rules and no colored cell shading. Header uses bold
-    # (best available emphasis); a revealed underline is the second-best
-    # fallback for renderers that drop bold. Never invent shading to encode
-    # emphasis on scientific data.
+    # Academic three-line table: top/header/bottom rules only; no vertical
+    # rules and no colored shading. Header bold marks table structure. Result
+    # emphasis comes exclusively from a caller-supplied ranking manifest:
+    # best = bold, second = underline. Without such evidence data runs stay
+    # plain and the caller is told why via emphasis_status. Never infer a
+    # ranking from colours, thresholds or cell positions.
     from pptx.oxml.ns import qn as _qn
+    best_rows=ranking["best_rows"] if ranking else set()
+    second_rows=ranking["second_rows"] if ranking else set()
+    best_cells=ranking["best_cells"] if ranking else set()
+    second_cells=ranking["second_cells"] if ranking else set()
     def set_line(tcPr, side, width):
         old=tcPr.find(_qn("a:"+side))
         if old is not None:tcPr.remove(old)
@@ -102,8 +166,14 @@ def replace_table(source,output,slide,name,expected_sha,table_id,data,font_pt=14
             c.vertical_anchor=MSO_ANCHOR.MIDDLE
             para=c.text_frame.paragraphs[0];para.alignment=PP_ALIGN.LEFT if j==0 else PP_ALIGN.CENTER
             r=para.runs[0];r.font.name="Arial";r.font.size=Pt(font_pt)
-            r.font.bold=(ri==0)
-            r.font.underline=(ri==0)
+            if ri==0:
+                r.font.bold=True
+                r.font.underline=False
+            else:
+                is_best=ri in best_rows or (ri,j) in best_cells
+                is_second=ri in second_rows or (ri,j) in second_cells
+                r.font.bold=is_best
+                r.font.underline=is_second
             r.font.color.rgb=RGBColor.from_string("083F86" if ri==0 else "20242B")
             tcPr=c._tc.get_or_add_tcPr()
             for side in ("lnL","lnR"):
@@ -127,4 +197,7 @@ def replace_table(source,output,slide,name,expected_sha,table_id,data,font_pt=14
             if a.namelist()!=b.namelist() or b.testzip() or any(a.read(n)!=b.read(n) for n in a.namelist() if n!=part):
                 raise ValueError("Unexpected package changes")
         with output.open("xb") as dst,temp.open("rb") as src:shutil.copyfileobj(src,dst)
-    return {"id":table_id,"slide":slide,"source":source_locator,"writer":writer,"fallback_reason":reason,"cells":data,"status":"NATIVE_TABLE_STRUCTURE_ONLY"}
+    return {"id":table_id,"slide":slide,"source":source_locator,"writer":writer,"fallback_reason":reason,"cells":data,"status":"NATIVE_TABLE_STRUCTURE_ONLY",
+            "emphasis_status":"EXPLICIT_RANKING" if ranking else "NO_RANKING_BASIS",
+            "emphasis_counts":{"best":len(best_rows)+len(best_cells),
+                               "second":len(second_rows)+len(second_cells)}}

@@ -12,7 +12,7 @@ Use design-tokens.json as the normative size/role/slot contract and academic-the
 | 36 | slide, contents and chapter title |
 | 21 | body, subheading, number badge, equation base |
 | 18 | secondary explanation, table cells, authored diagram labels |
-| 15 | section, caption, citation/source, page number |
+| 15 | section, caption, references (final slide only), page number |
 
 Fonts: Chinese uses Microsoft YaHei, Latin/digits use Arial, mathematics uses Cambria Math (native OMML only; never render formulas as MathJax SVG/PNG images). Measure actual installed fonts. All authored visible text has a data-style-role; nested emphasis inherits the role. No other size, auto-fit shrink, or content deletion to make text fit. Native equation base follows 21 pt; intrinsic mathematical scripts may be smaller. Text inside unchanged original scientific figures is exempt. Redrawn diagrams, tables and annotations are authored content, not exempt. Never rasterize text to evade QA.
 
@@ -36,10 +36,11 @@ Example:
     <p data-page-unit="p1" data-source-id="claim-01">用对应像素估计统计依赖。</p>
   </div>
   <div data-component="footer_rule"></div>
-  <div data-component="source" data-style-role="source">Guo et al., CVPR 2022 · §2.2</div>
   <div data-component="page" data-style-role="page">01</div>
 </section>
 ```
+
+Citations are **never** added as a per-page `source` component on body slides. Collect every reference on exactly one final slide declared `data-layout="references"`. That slide carries a single `[data-style-role="references"]` element with the full, non-empty reference text at 15 pt in muted ink; it may also carry a `title` and a `page` role. No `source` slot or role exists in the token contract.
 
 Resolve the default original via `python scripts/prepare_default_logo.py --output path/to/source/assets/tyut-logo.png` before constructing HTML. This first uses the installed private skill asset `assets/tyut-logo.png`; if absent, pass `--source` with the actual original reference PPTX or extracted PNG. It verifies the original SHA-256, not merely appearance. If inaccessible, report the missing asset and request the exact original; do not silently switch to no-logo mode. The official source for identity verification is https://www.tyut.edu.cn/info/1425/22991.htm; an official alternative file with different bytes must be visually verified and explicitly approved before replacing the pinned asset. For non-body pages declare data-layout="cover", "contents" or "divider"; mark all visible text with semantic roles and include exactly one cover/title role as appropriate. Cover may use the blue band; metadata is 18 or 15 pt. Include the same unmodified logo on special pages; review position and fit according to their composition. Record its asset identity in the deck evidence. The current native fixed-slot gate covers body pages; special-page logo placement and presence require separate visual/source verification.
 

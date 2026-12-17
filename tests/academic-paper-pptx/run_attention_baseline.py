@@ -27,6 +27,8 @@ from qa_design import html_check,pptx_check
 from align_design_chrome import align
 from attention_design import render_design,map_design
 from map_converted_images import locate, locate_figure, convert_math, convert_tables, restore_figures
+from image_binding import verify_delivered_figures
+from speaker_notes import write_notes as write_speaker_notes
 from normalize_flat import normalize
 from check_rendered_math import check_rendered_math
 from replace_table import cells
@@ -233,14 +235,24 @@ def run(converter,paper,preview_engine,output,language='en',design_system=False)
     # The delivered deck must be the one with original figure bytes restored,
     # not the pre-restoration normalized candidate.
     shutil.copyfile(final,normalized);final=normalized
-    # Gate: every original scientific figure must be present as exact source bytes.
-    from hashlib import sha256 as _sha256
-    _prs=Presentation(str(final))
-    for f,si in zip(manifest["figures"],(5,6)):
-        _want=f["asset_sha256"]
-        if not any(getattr(s,"image",None) and _sha256(s.image.blob).hexdigest()==_want
-                   for s in _prs.slides[si-1].shapes):
-            raise RuntimeError("Delivered figure bytes differ from approved source: "+f["asset"])
+    # Structured native speaker notes with adaptive duration, written on the
+    # delivered file after the last conversion step.
+    _notes={'presentation': {'duration_minutes': 15},
+            'notes': [{'slide_id': s.get('slide_id', f's{i:02}'),
+                       'sections': [{'label': '要点', 'items': s['text'][:3]}]}
+                      for i,s in enumerate(manifest['slides'],1)]}
+    _notes_path=output/'delivery-notes.json'
+    _notes_path.write_text(json.dumps(_notes,ensure_ascii=False),encoding='utf-8')
+    _noted=output/'with-notes.pptx'
+    write_speaker_notes(final,_noted,_notes_path)
+    shutil.copyfile(_noted,final)
+    # Gate: exact per-object figure identity and occurrence count (no any()).
+    _expected={(f['asset'],si):1 for f,si in zip(manifest['figures'],(5,6))}
+    _fig_check=verify_delivered_figures(final,source,manifest,_expected)
+    _notes_check=all('[建议时长' in _slide.notes_slide.notes_text_frame.text
+                     for _slide in Presentation(str(final)).slides)
+    if _fig_check['mismatches'] or not _notes_check:
+        raise RuntimeError("Final delivery gate failed: figures="+json.dumps(_fig_check)+" notes="+str(_notes_check))
     result=inspect(final,manifest)
     flat=inspect(final,manifest,flat_style=True)
     (output/"report.json").write_text(json.dumps({"math":math_report,"tables":table_report,"flat_normalization":flat_report,"figures":figure_report,"structural":result,"flat_style":flat,"historical_v3_2":{"slides":12,"native_equations":4,"native_tables":2,"source_bitmaps":0},"new":{"slides":len(Presentation(str(final)).slides),"native_equations":4,"native_tables":sum(s.has_table for slide in Presentation(str(final)).slides for s in slide.shapes),"source_figures":2}},ensure_ascii=False,indent=2))

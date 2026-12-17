@@ -26,9 +26,9 @@ from check_rendered_math import render_pdf
 from qa_rendered_text import inspect as inspect_rendered
 
 PAGES=[
-    ({"title":"注意力连接远距离位置","section":"核心机制","source":"Vaswani et al., 2017 · §4","number":"01","page":"01"},
+    ({"title":"注意力连接远距离位置","section":"核心机制","number":"01","page":"01"},
      [("body","自注意力缩短位置之间的交互路径。"),("secondary","全局注意力的计算量随序列长度呈二次增长。")]),
-    ({"title":"Attention links distant tokens","section":"Method","source":"Vaswani et al., 2017 · §3","number":"02","page":"02"},
+    ({"title":"Attention links distant tokens","section":"Method","number":"02","page":"02"},
      [("body","The encoder uses self-attention."),("secondary","The decoder generates output autoregressively.")])
 ]
 

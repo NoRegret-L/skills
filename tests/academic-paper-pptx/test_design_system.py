@@ -1,3 +1,4 @@
+import json
 import os
 from pathlib import Path
 import sys
@@ -11,7 +12,7 @@ from qa_design import TOKENS,ROLES,SLOTS,CHROME_FILL,CHROME_TEXT,html_check,pptx
 from qa_html import check as layout_check
 
 THEME=Path(__file__).resolve().parents[2]/"skills/academic-paper-pptx/references/academic-theme.css"
-LABELS={"number":("number","01"),"title":("title","核心机制"),"section":("section","方法"),"source":("source","Source §1"),"page":("page","01")}
+LABELS={"number":("number","01"),"title":("title","核心机制"),"section":("section","方法"),"page":("page","01")}
 
 class NativeDesignTests(unittest.TestCase):
     def test_native_roles_and_fixed_geometry(self):
@@ -36,6 +37,41 @@ class NativeDesignTests(unittest.TestCase):
             self.assertEqual(pptx_check(path,m)["status"],"FAIL")
             body.text_frame.paragraphs[0].runs[0].font.size=Pt(21);s.shapes[0].left+=6350;p.save(path)
             self.assertEqual(pptx_check(path,m)["status"],"FAIL")
+
+    def test_references_page_gate_and_no_body_source(self):
+        with tempfile.TemporaryDirectory() as td:
+            path=Path(td)/"refs.pptx"
+            p=Presentation();p.slide_width=12192000;p.slide_height=6858000
+            body=p.slides.add_slide(p.slide_layouts[6])
+            for slot,rect in SLOTS.items():
+                if slot in ("body","logo"):continue
+                sh=body.shapes.add_textbox(*(v*6350 for v in rect));sh.name=slot
+                if slot in CHROME_FILL:
+                    sh.fill.solid();sh.fill.fore_color.rgb=RGBColor.from_string(CHROME_FILL[slot])
+                if slot in LABELS:
+                    role,txt=LABELS[slot];sh.text=txt;run=sh.text_frame.paragraphs[0].runs[0]
+                    run.font.size=Pt(ROLES[role]);run.font.color.rgb=RGBColor.from_string(CHROME_TEXT[slot])
+            b=body.shapes.add_textbox(105*6350,156*6350,800*6350,300*6350);b.name="body";b.text="Adaptive"
+            b.text_frame.paragraphs[0].runs[0].font.size=Pt(21)
+            body_spec={"layout":"body","brand":"none","roles":{slot:LABELS[slot][0] for slot in LABELS},"components":{}}
+            body_spec["components"]={slot:slot for slot in SLOTS if slot not in ("body","logo")}
+            body_spec["roles"]["body"]="body"
+            refs=p.slides.add_slide(p.slide_layouts[6])
+            rt=refs.shapes.add_textbox(192*6350,36*6350,1308*6350,91*6350);rt.name="ref-title";rt.text="References"
+            rt.text_frame.paragraphs[0].runs[0].font.size=Pt(ROLES["title"])
+            rr=refs.shapes.add_textbox(105*6350,156*6350,1710*6350,850*6350);rr.name="refs";rr.text="Vaswani et al., NeurIPS 2017 · Attention Is All You Need"
+            rr.text_frame.paragraphs[0].runs[0].font.size=Pt(ROLES["references"])
+            from pptx.enum.text import MSO_AUTO_SIZE
+            for sh in list(body.shapes)+list(refs.shapes):sh.text_frame.auto_size=MSO_AUTO_SIZE.NONE
+            spec={"slides":[body_spec,{"layout":"references","roles":{"ref-title":"title","refs":"references"},"components":{}}]}
+            p.save(path);self.assertEqual(pptx_check(path,spec)["status"],"PASS_DESIGN_CONTRACT_ONLY")
+            rr.text="";p.save(path)
+            self.assertEqual(pptx_check(path,spec)["status"],"FAIL")
+            rr.text="Vaswani et al., NeurIPS 2017";p.save(path)
+            legacy=body.shapes.add_textbox(105*6350,1030*6350,1635*6350,40*6350);legacy.name="legacy-source";legacy.text="Source §1"
+            legacy.text_frame.paragraphs[0].runs[0].font.size=Pt(ROLES["references"]);legacy.text_frame.auto_size=MSO_AUTO_SIZE.NONE
+            bad=json.loads(json.dumps(spec));bad["slides"][0]["roles"]["legacy-source"]="source"
+            p.save(path);self.assertEqual(pptx_check(path,bad)["status"],"FAIL")
 
 @unittest.skipUnless(os.getenv("PPT_BROWSER_TEST"),"Explicit browser integration")
 class HtmlDesignTests(unittest.TestCase):

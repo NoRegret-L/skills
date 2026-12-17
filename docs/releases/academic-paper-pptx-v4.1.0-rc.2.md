@@ -1,0 +1,68 @@
+# academic-paper-pptx V4.1.0-RC.2
+
+**Status: candidate, not stable.** This is not a stable release. Windows desktop PowerPoint visual acceptance, full private TYUT branded conversion, isolated installation and independent model-trigger testing are still open. Structural checks and LibreOffice rendering never prove desktop compatibility or visual fidelity. CI passing is not visual acceptance. Do not promote to stable.
+
+V4.1.0-RC.2 succeeds [V4.1.0-RC.1](academic-paper-pptx-v4.1.0-rc.1.md). All RC.1 verified capabilities are inherited unchanged.
+
+## Changes
+
+### P0 — CI coverage
+
+- Added a unified test entrypoint `tests/academic-paper-pptx/run_fast_tests.py`: auto-discovers `test_*.py` in two non-overlapping layers (`fast` / `integration`). The quality and integration workflows now call it.
+- Three previously omitted tests are now in the fast layer: `test_image_binding`, `test_restore_image`, `test_design_fingerprint`.
+- Expected CI timings (host measurement; CI actual is authoritative): fast ≈ 2.5 s at 95 tests locally; integration still ≈ 1–2 minutes; real conversion baseline ≈ 2 minutes.
+
+### P0 — three-line table semantics
+
+- `replace_table.py` gains an optional `emphasis` manifest: `metric`, `direction=higher|lower`, and either `best_rows|second_rows` or `best_cells|second_cells`.
+- Header is bold only; best is bold; second-best is underlined; ties are handled correctly. Without a reliable basis (`NO_RANKING_BASIS`) nothing is inferred and data rows carry no emphasis.
+- OOXML-level acceptance via `test_table_semantics.py` (8 tests) plus `test_flat_and_table`; OfficeCLI and python-pptx paths produce identical styling.
+
+### P1 — image binding hardening
+
+- Stable per-occurrence ID (`img_id=slide_id:ordinal`); repeated figures across slides no longer overwrite each other.
+- Aspect-ratio tolerance is derived from EMU-per-pixel quantization; the arbitrary 1% constant was removed.
+- Equal aspect ratios are disambiguated only by reliable signals (`data-image-id` / `objectName` DOM order), otherwise fail closed. Unexpected images on figure-free pages fail closed.
+- `verify_delivered_figures` checks exact identity and count per object (no `any()`-style loose matching). Added `test_image_binding_identity.py`.
+
+### P1 — specification unification
+
+- Removed the per-page `source` slot and per-page citation footer. All references are collected on exactly one final `references`-role page.
+- Added a bidirectional HTML/native gate: body must contain no `source`; exactly one references page with non-empty reference text.
+- Visual language is unchanged: 16:9, 15/18/21/36/58 pt, Microsoft YaHei / Arial / Cambria Math, CVPR×NeurIPS×TPAMI palette, original TYUT logo unchanged, adaptive layout.
+
+### P1 — production path and loopback
+
+- Final delivered deck contains exact original figure bytes and structured native notes (16:9 / 15-minute default), and passes final native-object acceptance.
+- Export loopback gains runtime bounds: static scan rejects http(s)/external URLs and fails closed on `<script>`, `<iframe>`, inline event handlers, `javascript:`, `@import` and `expression`, blocking dynamic scripted `.fetch` bypass. Added `test_export_gate` cases.
+
+### Inherited from RC.1
+
+Converter `dom-to-pptx@2.1.3`; MathJax `4.1.3` preview only; scheme B native OMML (`latex2mathml==3.81.1` → `mathml2omml@0.5.0`); exact-original figure byte restoration; frozen-approval workflow; 删旧规新 quality gates.
+
+## Pinned dependencies
+
+| Package | Version | License | Role |
+| --- | --- | --- | --- |
+| dom-to-pptx (npm) | 2.1.3 | MIT | HTML/SVG-to-PPTX converter (`dom-to-pptx-exporter`) |
+| mathjax (npm) | 4.1.3 | Apache-2.0 | HTML preview rendering only, never exported as formulas |
+| latex2mathml (Python) | 3.81.1 | MIT | LaTeX → MathML |
+| mathml2omml (npm) | 0.5.0 | LGPL-3.0-or-later | MathML → OMML (scheme B, ESM) |
+
+`mathml2omml` is LGPL-3.0-or-later and is disclosed here as a dependency obligation. Dependencies are unchanged from RC.1.
+
+## Verification status
+
+- CI run URL / source SHA: **pending** for RC.2. No run ID or commit SHA is asserted here.
+- Local timing expectations above are host measurements, not CI proofs.
+
+## Open gates
+
+- **Windows desktop PowerPoint visual acceptance:** not done. No desktop compatibility claim.
+- **Full private TYUT branded HTML-to-PPTX conversion:** not re-verified for RC.2 on the new pipeline.
+- **Isolated installation:** smoke test pending.
+- **Independent model-trigger routing:** not verified; report model/configuration and raw cases separately before claiming trigger validation.
+- **mathml2omml LGPL-3.0-or-later:** disclosed; downstream packaging obligations apply.
+- **CI passing is not visual acceptance:** every slide still requires manual render review.
+
+See [structural debt](../structural-debt.md) SD-006 for the two release-blocking acceptance items.

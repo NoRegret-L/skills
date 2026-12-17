@@ -31,10 +31,22 @@ VIEWPORT_H = 1080
 _EXTERNAL = re.compile(r"(?:https?:)?//", re.I)
 _REF_ATTR = re.compile(r"""(?:src|href|poster)\s*=\s*["']([^"']+)["']""", re.I)
 _CSS_URL = re.compile(r"""url\(\s*["']?([^"')]+)["']?\s*\)""", re.I)
+# Runtime-evaluated markup can issue arbitrary fetches after the static scan,
+# bypassing the loopback boundary. The approved academic HTML is static:
+# MathJax previews are pre-rendered offline before approval. Fail closed on
+# executable content and on runtime import/fetch hooks.
+_UNSAFE_MARKUP = (
+    ("script-tag", re.compile(r"<\s*script\b", re.I)),
+    ("iframe", re.compile(r"<\s*iframe\b", re.I)),
+    ("inline-event", re.compile(r"\bon[a-z]+\s*=", re.I)),
+    ("js-url", re.compile(r"""(?:src|href)\s*=\s*["']\s*javascript:""", re.I)),
+    ("css-import", re.compile(r"@import\b", re.I)),
+    ("css-expression", re.compile(r"expression\s*\(", re.I)),
+)
 
 
 def declared_external_resources(source, entry):
-    """Return resource references that would leave the loopback boundary."""
+    """Return resource references or executable markup that break isolation."""
     root = Path(source).resolve(strict=True)
     files = []
     for path in sorted(root.rglob("*")):
@@ -51,6 +63,10 @@ def declared_external_resources(source, entry):
                 value = value.strip()
                 if _EXTERNAL.match(value):
                     found.append({"file": path.relative_to(root).as_posix(), "resource": value})
+        for label, pattern in _UNSAFE_MARKUP:
+            if pattern.search(text):
+                found.append({"file": path.relative_to(root).as_posix(),
+                              "resource": label + " (runtime network/JS boundary)"})
     return found
 
 

@@ -57,17 +57,13 @@ jobs:
         run: python -m playwright install --with-deps chromium
       - name: Install native math dependency
         run: sudo apt-get update -qq && sudo apt-get install -y pandoc fonts-noto-cjk fontconfig
-      - name: Native geometry and measured layout regression
+      - name: Integration regression (auto-discovered)
+        # Integration layer: test_edit_shape, test_html_integration,
+        # test_replace_equation, test_design_system, test_officecli_runtime,
+        # test_rendered_text, test_default_logo.
+        # test_image_mapping / test_flat_and_table / test_restore_logo belong
+        # to the fast layer and run in academic-pptx-quality (no duplication).
         env:
           PPT_BROWSER_TEST: "1"
           PPTX_MATHML2OMML: ${{ runner.temp }}/pptx-tools/node_modules/mathml2omml/dist/index.js
-        run: |
-          python -m unittest discover -s tests/academic-paper-pptx -p test_edit_shape.py
-          python -m unittest discover -s tests/academic-paper-pptx -p test_html_integration.py
-          python -m unittest discover -s tests/academic-paper-pptx -p test_replace_equation.py
-          python -m unittest discover -s tests/academic-paper-pptx -p test_image_mapping.py
-          python -m unittest discover -s tests/academic-paper-pptx -p test_flat_and_table.py
-          python -m unittest discover -s tests/academic-paper-pptx -p test_design_system.py
-          python -m unittest discover -s tests/academic-paper-pptx -p test_officecli_runtime.py
-          python -m unittest discover -s tests/academic-paper-pptx -p test_restore_logo.py
-          python -m unittest discover -s tests/academic-paper-pptx -p test_default_logo.py
+        run: python tests/academic-paper-pptx/run_fast_tests.py --layer integration

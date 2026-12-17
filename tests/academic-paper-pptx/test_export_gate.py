@@ -57,6 +57,16 @@ class ExportGateTests(unittest.TestCase):
                     export(source, receipt, converter, root / "out")
                 run.assert_not_called()
 
+    def test_runtime_script_is_rejected_before_conversion(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            source, converter, receipt = self.make_tree(
+                root, '<section class="slide" data-slide-id="s1"><script>fetch("https://evil.example")</script>ok</section>')
+            with patch("export_deck.subprocess.run") as run:
+                with self.assertRaisesRegex(ValueError, "External network resources rejected"):
+                    export(source, receipt, converter, root / "out")
+                run.assert_not_called()
+
     def test_loopback_candidate_written_and_working_copy_intact(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)

@@ -1,9 +1,9 @@
 ---
 name: academic-paper-pptx
-description: V4.1.0-RC.1 candidate. Create, revise or export evidence-grounded academic slides with CVPR/NeurIPS/TPAMI-inspired visuals and native OfficeMath. HTML-first by default with MathJax 4 preview and a native LaTeX→MathML→OMML formula pipeline; editable PPTX only after explicit final approval. Not for paper reading alone.
+description: V4.1.0-RC.2 candidate. Create, revise or export evidence-grounded academic slides with CVPR/NeurIPS/TPAMI-inspired visuals and native OfficeMath. HTML-first by default with MathJax 4 preview and a native LaTeX→MathML→OMML formula pipeline; editable PPTX only after explicit final approval. Not for paper reading alone.
 ---
 
-# Academic Paper PPTX — V4.1.0-RC.1
+# Academic Paper PPTX — V4.1.0-RC.2
 
 This is a **candidate**, not a stable release. Windows PowerPoint visual acceptance is not done; structural checks and LibreOffice never prove desktop compatibility.
 
@@ -16,7 +16,11 @@ This is a **candidate**, not a stable release. Windows PowerPoint visual accepta
 - Export serves local relative resources through a controlled loopback server only; scan and reject every http(s)/external network resource. Approved HTML must not change during export; source-freeze verification stays mandatory.
 - New default: 15/18/21/36/58 pt; fonts Microsoft YaHei (Chinese) / Arial (Latin & digits) / Cambria Math (math); white/light-gray paper, near-black ink, layered deep/tech blue, restrained orange accent; original TYUT logo unchanged in appearance and aspect; adaptive layout, no forced section order or fixed template.
 - Research integrity: use only user-provided material. Keep original research figures verbatim — no redraw, recolor, crop or internal annotation. Tables may be reordered, academic three-line style only (no vertical rules, no colored shading; best bold, second-best underlined). No invented data or citations.
-- Presentation defaults: 15-minute, doctoral depth, TYUT brand, 16:9, single-page preview, thumbnails, keyboard navigation, fullscreen, page numbers, no transitions/animation, structured speakernotes with adaptive duration, no per-page citation footer (references only on the final page).
+- Presentation defaults: 15-minute, doctoral depth, TYUT brand, 16:9, single-page preview, thumbnails, keyboard navigation, fullscreen, page numbers, no transitions/animation, structured speakernotes (16:9 / 15-minute default) with adaptive duration, no per-page citation footer (references only on the final page).
+- **Citations live only on the final page.** No per-page `source` slot or citation footer on body slides; every reference is collected on exactly one `references`-role final page with non-empty text. HTML and native gates enforce both directions.
+- **Three-line tables:** emphasize the best value in bold and the second-best with underline. Ranking comes only from an explicit `replace_table.py` `emphasis` manifest (metric / `direction=higher|lower` / `best_rows|second_rows` or `best_cells|second_cells`); ties are handled correctly. Without a reliable basis (`NO_RANKING_BASIS`) do not infer — leave data rows unemphasized. Only the header is bolded by default. OfficeCLI and python-pptx paths render identically.
+- **Loopback is local-only at runtime:** reject every http(s)/external URL, and fail closed on `<script>`, `<iframe>`, inline event handlers, `javascript:`, `@import` and `expression`. No dynamic network request (e.g. scripted `.fetch`) may bypass the loopback guard.
+- **Final delivery guarantee:** the delivered deck contains exact original figure bytes and structured native notes, and passes a final exact native-object identity/count acceptance (no `any()`-style loose matching).
 - Preserve evidence, source order and figures; separate inference. **Never silently downgrade** — no whole-slide rasterization, no noneditable **OfficeMath** substitute, no arbitrary shrink.
 - Follow **删旧规新**: retain quality gates until tested replacements exist. Inherit decisions; reopen only unresolved high-impact choices.
 
