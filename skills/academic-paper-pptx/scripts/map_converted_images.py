@@ -67,6 +67,17 @@ def locate(pptx, measurement, source_dir, slide, asset, asset_sha, geometry=None
         matches = [s for s in page.shapes
                    if hasattr(s, "image") and sha256(s.image.blob).hexdigest() == asset_sha]
         binding_kind = "direct-original-bytes"
+        if len(matches) != 1 and geometry:
+            # Logo special case (dom-to-pptx object-fit:contain): the converter
+            # emits the slot geometry, not the source aspect ratio. Bind the
+            # unique contained picture in the caller-supplied approved slot.
+            gx, gy, gw, gh = geometry
+            candidates = [s for s in page.shapes
+                          if hasattr(s, "image") and s.left >= gx and s.top >= gy
+                          and s.left + s.width <= gx + gw and s.top + s.height <= gy + gh]
+            if len(candidates) == 1:
+                matches = candidates
+                binding_kind = "approved-slot-geometry"
         if len(matches) != 1 and (source_dir / "deck.html").is_file():
             # Re-encoded but pixel-equivalent conversion: use the deterministic
             # inventory/order/aspect binder from the approved HTML.

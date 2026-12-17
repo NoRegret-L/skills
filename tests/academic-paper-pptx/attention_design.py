@@ -4,6 +4,7 @@ from pathlib import Path
 from pptx import Presentation
 from qa_design import SLOTS,COMPONENT_ROLES,CHROME_FILL
 from replace_equation import fingerprint
+from shape_text import frame_text
 from run_design_smoke import overlap,fill
 
 # Short, evidence-equivalent titles preserve the claim at the fixed 36 pt.
@@ -110,13 +111,13 @@ def map_design(deck,plans):
             sh=unique(candidates,slot);spec["components"][slot]=sh.name;spec["fingerprints"][sh.name]=fingerprint(sh)
             if slot in COMPONENT_ROLES:spec["roles"][sh.name]=COMPONENT_ROLES[slot]
         for slot,txt in plan["labels"].items():
-            bind(slot,[s for s in slide.shapes if s.has_text_frame and s.text==txt and overlap(s,slot)])
+            bind(slot,[s for s in slide.shapes if frame_text(s)==txt and overlap(s,slot)])
         if plan["layout"]=="body":
             for slot,color in CHROME_FILL.items():
-                bind(slot,[s for s in slide.shapes if fill(s)==color and overlap(s,slot) and not(s.has_text_frame and s.text.strip())])
+                bind(slot,[s for s in slide.shapes if fill(s)==color and overlap(s,slot) and not frame_text(s).strip()])
         def norm(t):return "".join(t.split())
         for role,txt in plan["text_roles"]:
-            candidates=[s for s in slide.shapes if s.has_text_frame and norm(s.text)==norm(txt) and s.name not in used and (plan["layout"]!="body" or overlap(s,"body"))]
+            candidates=[s for s in slide.shapes if norm(frame_text(s))==norm(txt) and s.name not in used and (plan["layout"]!="body" or overlap(s,"body"))]
             sh=unique(candidates,role+" "+txt);spec["roles"][sh.name]=role
         for role,ids in (("equation",plan["equations"]),("table",plan["tables"])):
             for name in ids:
