@@ -32,6 +32,7 @@
 
 ## Open gates
 
+- **Full 12+12-page baseline conversion: open on the new converter.** `dom-to-pptx@2.1.3` screenshots/rasterizes some local images instead of embedding their exact bytes, so the strict `locate()` byte-binding used by `run_design_smoke.py` and `run_attention_baseline.py` reports `Expected a unique embedded original asset` / stale shape fingerprints. The converter smoke, native-browser integration and all fast/structural workflows pass. Deliberately **not** weakened with a looser positional fallback, because that would reduce the original-figure preservation gate; resolving this requires a source-order/z-order binding adapter that is independently verified against real converted output. See structural-debt SD-007.
 - **Windows PowerPoint visual acceptance: not done.** No claim of desktop compatibility is made.
 - **Private full TYUT branded HTML-to-PPTX conversion: not re-verified for this candidate.** Historical branded results belong to V4.0 and require a fresh run on the new pipeline.
 - **mathml2omml LGPL-3.0-or-later:** disclosed; downstream packaging obligations apply.
