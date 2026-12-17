@@ -136,7 +136,9 @@ def build_snapshot(source_dir, entry, out_dir, browser_factory=None):
                 route.abort()
 
         page.route("**/*", route_handler)
-        base = target.resolve().as_uri()
+        # Load the approved source directly: its relative assets resolve next
+        # to it, and the derived copy is written only after serialization.
+        base = source.resolve().as_uri()
         page.goto(base + "/" + entry, wait_until="domcontentloaded")
         # Let the preview engine finish before freezing the layout.
         try:
