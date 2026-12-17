@@ -220,7 +220,7 @@ p{margin:0 0 36px}p:last-child{margin-bottom:0}
     return manifest
 
 def run(converter,paper,preview_engine,output,language='en',design_system=False):
-    output=Path(output).resolve()  # deliver() owns creation of the output directory
+    output=Path(output).resolve();output.mkdir(parents=True,exist_ok=False)
     source=output/"source";manifest=prepare(source,paper,preview_engine,language,design_system)
     receipt=output/"fixture-receipt.json"
     save_new(receipt,freeze(source,capture(source),"CI fixture only; not user approval"))

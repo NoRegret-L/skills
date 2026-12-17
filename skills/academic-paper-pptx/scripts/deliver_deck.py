@@ -71,7 +71,9 @@ def deliver(source, receipt, converter, output, manifest, approval, *,
     receipt = Path(receipt).resolve(strict=True)
     converter = Path(converter).resolve(strict=True)
     output = Path(output).resolve()
-    output.mkdir(parents=True, exist_ok=False)
+    # The caller may have created it while preparing inputs; never reuse a
+    # stale deliverable (individual stage outputs are created fresh below).
+    output.mkdir(parents=True, exist_ok=True)
 
     # 1. Freeze: source must match the approved snapshot; receipt stays outside.
     if not verify(source, load(receipt)):
