@@ -230,6 +230,17 @@ def run(converter,paper,preview_engine,output,language='en',design_system=False)
         (output/"native-design.json").write_text(json.dumps(design_native,ensure_ascii=False,indent=2))
         if design_native["issues"]:raise RuntimeError("Native design failure: "+json.dumps(design_native,ensure_ascii=False))
     final,figure_report=restore_figures(final,source,manifest,(5,6),output/"figures")
+    # The delivered deck must be the one with original figure bytes restored,
+    # not the pre-restoration normalized candidate.
+    shutil.copyfile(final,normalized);final=normalized
+    # Gate: every original scientific figure must be present as exact source bytes.
+    from hashlib import sha256 as _sha256
+    _prs=Presentation(str(final))
+    for f,si in zip(manifest["figures"],(5,6)):
+        _want=f["asset_sha256"]
+        if not any(getattr(s,"image",None) and _sha256(s.image.blob).hexdigest()==_want
+                   for s in _prs.slides[si-1].shapes):
+            raise RuntimeError("Delivered figure bytes differ from approved source: "+f["asset"])
     result=inspect(final,manifest)
     flat=inspect(final,manifest,flat_style=True)
     (output/"report.json").write_text(json.dumps({"math":math_report,"tables":table_report,"flat_normalization":flat_report,"figures":figure_report,"structural":result,"flat_style":flat,"historical_v3_2":{"slides":12,"native_equations":4,"native_tables":2,"source_bitmaps":0},"new":{"slides":len(Presentation(str(final)).slides),"native_equations":4,"native_tables":sum(s.has_table for slide in Presentation(str(final)).slides for s in slide.shapes),"source_figures":2}},ensure_ascii=False,indent=2))
