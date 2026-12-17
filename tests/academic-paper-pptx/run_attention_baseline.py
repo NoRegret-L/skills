@@ -236,7 +236,7 @@ def run(converter,paper,preview_engine,output,language='en',design_system=False)
                    figure_slides=(5,6),
                    expected_equations=manifest["equations"],
                    expected_tables=manifest["tables"],
-                   extra_html_checks=((lambda p: html_check(p)) if design_system else ()))
+                   extra_html_checks=((html_check,) if design_system else ()))
     # Real-baseline assertions on the delivered file, not on intermediates.
     final=Path(report["final"]);deck=Presentation(str(final))
     for t in manifest["tables"]:
