@@ -4,7 +4,8 @@ on:
     branches: [main]
     paths:
       - 'skills/academic-paper-pptx/**'
-      - 'tests/academic-paper-pptx/**'
+      - 'tests/academic-paper-pptx/**/*.py'
+      - 'tests/academic-paper-pptx/fixtures/**'
       - 'requirements-ppt-integration.txt'
       - 'requirements-npm.txt'
       - '.github/workflows/academic-pptx-baseline.yml'
