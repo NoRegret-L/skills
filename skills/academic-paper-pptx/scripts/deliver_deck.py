@@ -41,8 +41,19 @@ from pptx import Presentation
 DEFAULT_DURATION_MINUTES = 15
 
 
+def _jsonable(value):
+    """Recursively turn tuple-keyed identity maps into stable string keys."""
+    if isinstance(value, dict):
+        return {("%s@%s" % k if isinstance(k, tuple) else k): _jsonable(v)
+                for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_jsonable(v) for v in value]
+    return value
+
+
 def _write(path, obj):
-    path.write_text(json.dumps(obj, ensure_ascii=False, indent=2, default=str) + "\n", encoding="utf-8")
+    path.write_text(json.dumps(_jsonable(obj), ensure_ascii=False, indent=2,
+                               default=str) + "\n", encoding="utf-8")
 
 
 def _build_notes(manifest, duration_minutes=DEFAULT_DURATION_MINUTES):
@@ -138,9 +149,11 @@ def deliver(source, receipt, converter, output, manifest, approval, *,
     fig_check = verify_delivered_figures(final, source, manifest, expected)
     deck = Presentation(str(final))
     notes_ok = all("[建议时长" in s.notes_slide.notes_text_frame.text for s in deck.slides)
+    _write(output / "identity-check.json", {"figures": fig_check, "notes": notes_ok})
     if fig_check["mismatches"] or not notes_ok:
         raise RuntimeError("Final identity/notes gate failed: " + json.dumps(
-            {"figures": fig_check, "notes": notes_ok}, ensure_ascii=False, default=str))
+            _jsonable({"figures": fig_check, "notes": notes_ok}),
+            ensure_ascii=False, default=str))
     result = inspect_objects(final, manifest)
     flat = inspect_objects(final, manifest, flat_style=True)
     if result["issues"] or flat["issues"]:
