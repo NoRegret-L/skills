@@ -16,6 +16,7 @@ from qa_html import check
 from deck_state import capture,freeze,save_new
 from export_deck import export
 from replace_equation import fingerprint
+from shape_text import frame_text
 from map_converted_images import locate
 from restore_design_logo import restore
 from align_design_chrome import align
@@ -77,11 +78,11 @@ def map_actual(deck,logo_names,logo_sha):
             if slot in COMPONENT_ROLES:spec["roles"][sh.name]=COMPONENT_ROLES[slot]
         bind("logo",[s for s in slide.shapes if s.name==logo_names[i]])
         for slot,txt in labels.items():
-            bind(slot,[s for s in slide.shapes if s.has_text_frame and s.text==txt and overlap(s,slot)])
+            bind(slot,[s for s in slide.shapes if s.has_text_frame and frame_text(s)==txt and overlap(s,slot)])
         for slot,color in CHROME_FILL.items():
-            bind(slot,[s for s in slide.shapes if fill(s)==color and overlap(s,slot) and not(s.has_text_frame and s.text.strip())])
+            bind(slot,[s for s in slide.shapes if fill(s)==color and overlap(s,slot) and not(s.has_text_frame and frame_text(s).strip())])
         for role,txt in body:
-            candidates=[s for s in slide.shapes if s.has_text_frame and " ".join(s.text.split())==" ".join(txt.split()) and overlap(s,"body")]
+            candidates=[s for s in slide.shapes if s.has_text_frame and " ".join(frame_text(s).split())==" ".join(txt.split()) and overlap(s,"body")]
             if len(candidates)!=1:raise ValueError("Missing/ambiguous authored body: "+txt)
             spec["roles"][candidates[0].name]=role
         specs.append(spec)

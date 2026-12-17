@@ -13,6 +13,7 @@ from pptx.util import Pt
 from qa_design import SLOTS,CANVAS,COMPONENT_ROLES,REQUIRED,pptx_check
 from edit_shape import edit
 from replace_equation import fingerprint
+from shape_text import frame_text
 
 def align(source,output,manifest):
     source,output=Path(source).resolve(strict=True),Path(output).resolve()
@@ -30,7 +31,7 @@ def align(source,output,manifest):
             if len(targets)!=1 or fingerprint(targets[0])!=spec["fingerprints"].get(name):raise ValueError("Stale mapping: "+name)
             if slot in COMPONENT_ROLES:
                 sh=targets[0]
-                if not sh.has_text_frame or sh.text!=spec["text"][slot]:raise ValueError("Chrome text mismatch: "+name)
+                if not sh.has_text_frame or frame_text(sh)!=spec["text"][slot]:raise ValueError("Chrome text mismatch: "+name)
     with tempfile.TemporaryDirectory() as td:
         work=Path(td);current=source;report=[]
         # Reuse the existing verified local geometry helper. Skip identical
@@ -60,7 +61,7 @@ def align(source,output,manifest):
                 if slot not in COMPONENT_ROLES:continue
                 sh=next(s for s in slide.shapes if s.name==name)
                 tf=sh.text_frame
-                if sh.text!=spec["text"][slot]:raise ValueError("Unexpected chrome text")
+                if frame_text(sh)!=spec["text"][slot]:raise ValueError("Unexpected chrome text")
                 tf.auto_size=MSO_AUTO_SIZE.NONE
                 tf.word_wrap=False
                 tf.margin_left=tf.margin_right=tf.margin_top=tf.margin_bottom=Pt(0)
@@ -69,7 +70,7 @@ def align(source,output,manifest):
                     para.alignment=PP_ALIGN.CENTER if slot=="number" else PP_ALIGN.RIGHT if slot in ("section","page") else PP_ALIGN.LEFT
                     para.space_before=para.space_after=Pt(0)
                     para.line_spacing=1.0
-                if sh.text!=spec["text"][slot]:raise ValueError("Changed chrome text")
+                if frame_text(sh)!=spec["text"][slot]:raise ValueError("Changed chrome text")
             patch[str(slide.part.partname).lstrip("/")]=etree.tostring(slide._element,encoding="UTF-8",xml_declaration=True,standalone=True)
         candidate=work/"aligned.pptx"
         with zipfile.ZipFile(current) as a,zipfile.ZipFile(candidate,"w") as b:

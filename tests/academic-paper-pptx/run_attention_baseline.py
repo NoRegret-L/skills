@@ -26,7 +26,7 @@ from qa_html import check
 from qa_design import html_check,pptx_check
 from align_design_chrome import align
 from attention_design import render_design,map_design
-from map_converted_images import locate,convert_math,convert_tables
+from map_converted_images import locate, locate_figure, convert_math, convert_tables, restore_figures
 from normalize_flat import normalize
 from check_rendered_math import check_rendered_math
 from replace_table import cells
@@ -229,7 +229,7 @@ def run(converter,paper,preview_engine,output,language='en',design_system=False)
         design_native=pptx_check(final,style)
         (output/"native-design.json").write_text(json.dumps(design_native,ensure_ascii=False,indent=2))
         if design_native["issues"]:raise RuntimeError("Native design failure: "+json.dumps(design_native,ensure_ascii=False))
-    figure_report=[locate(final,measure,working,i,f["asset"],f["asset_sha256"]) for i,f in zip((5,6),manifest["figures"])]
+    final,figure_report=restore_figures(final,source,manifest,(5,6),output/"figures")
     result=inspect(final,manifest)
     flat=inspect(final,manifest,flat_style=True)
     (output/"report.json").write_text(json.dumps({"math":math_report,"tables":table_report,"flat_normalization":flat_report,"figures":figure_report,"structural":result,"flat_style":flat,"historical_v3_2":{"slides":12,"native_equations":4,"native_tables":2,"source_bitmaps":0},"new":{"slides":len(Presentation(str(final)).slides),"native_equations":4,"native_tables":sum(s.has_table for slide in Presentation(str(final)).slides for s in slide.shapes),"source_figures":2}},ensure_ascii=False,indent=2))
