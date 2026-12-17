@@ -60,6 +60,7 @@ jobs:
       - name: Native geometry and measured layout regression
         env:
           PPT_BROWSER_TEST: "1"
+          PPTX_MATHML2OMML: ${{ runner.temp }}/pptx-tools/node_modules/mathml2omml/dist/index.js
         run: |
           python -m unittest discover -s tests/academic-paper-pptx -p test_edit_shape.py
           python -m unittest discover -s tests/academic-paper-pptx -p test_html_integration.py

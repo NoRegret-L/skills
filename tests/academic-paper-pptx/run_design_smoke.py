@@ -104,8 +104,9 @@ def run(converter,output):
     working=candidate.parent/"source";asset=source/"fixture-logo.png"
     digest=sha256(asset.read_bytes()).hexdigest()
     logo_names={};logo_report=[];current=candidate
+    lx,ly,lw,lh=[v*CANVAS["emu_per_px"] for v in SLOTS["logo"]]
     for i in range(1,len(PAGES)+1):
-        m=locate(current,measure,working,i,"fixture-logo.png",digest)
+        m=locate(current,measure,working,i,"fixture-logo.png",digest,geometry=(lx,ly,lw,lh))
         out=output/f"logo-{i}.pptx"
         logo_report.append(restore(current,out,i,m["name"],m["xml_sha256"],asset,digest))
         logo_names[i]=m["name"];current=out

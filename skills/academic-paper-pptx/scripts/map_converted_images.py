@@ -18,7 +18,7 @@ from replace_table import replace_table
 def digest(path):
     return sha256(Path(path).read_bytes()).hexdigest()
 
-def locate(pptx, measurement, source_dir, slide, asset, asset_sha):
+def locate(pptx, measurement, source_dir, slide, asset, asset_sha, geometry=None):
     source_dir=Path(source_dir).resolve(strict=True)
     source=(source_dir/asset).resolve(strict=True)
     if not source.is_relative_to(source_dir) or digest(source)!=asset_sha:
@@ -34,6 +34,15 @@ def locate(pptx, measurement, source_dir, slide, asset, asset_sha):
     if measurement_path is None or not measurement_path.is_file():
         shapes=[s for s in p.slides[slide-1].shapes
                 if hasattr(s,"image") and sha256(s.image.blob).hexdigest()==asset_sha]
+        # dom-to-pptx may screenshot an image instead of embedding its exact
+        # bytes. When a known slot geometry is supplied, bind the unique
+        # picture in that slot; downstream restore/replace then swaps in the
+        # approved original or a native object. Ambiguity still fails closed.
+        if len(shapes)!=1 and geometry:
+            gx,gy,gw,gh=geometry
+            shapes=[s for s in p.slides[slide-1].shapes
+                    if hasattr(s,"image") and s.left>=gx and s.top>=gy
+                    and s.left+s.width<=gx+gw and s.top+s.height<=gy+gh]
         if len(shapes)!=1:
             raise ValueError("Expected a unique embedded original asset: "+asset)
         s=shapes[0]
