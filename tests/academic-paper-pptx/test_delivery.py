@@ -100,7 +100,7 @@ class DeliveryPipelineTests(unittest.TestCase):
                  patch.object(dd, "inspect_objects", side_effect=fake_objects), \
                  patch.object(dd, "inspect_rendered_text", return_value={"status": "PASS_RENDERED_TEXT_ONLY", "issues": []}), \
                  patch.object(dd, "check_rendered_math", return_value={"status": "PASS", "issues": [], "renderer": "none"}), \
-                 patch("subprocess.run"), patch("fitz.open"):
+                 patch("subprocess.run"):
                 rep = dd.deliver(src, receipt, root / "converter", root / "out",
                                  MINIMAL, "fixture approval", measured_geometry=None, render=False)
             self.assertEqual(rep["status"], "PASS_DELIVERY_STRUCTURE_ONLY")
