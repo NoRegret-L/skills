@@ -51,7 +51,8 @@ jobs:
       - name: Install pinned test dependencies and npm toolchain
         run: |
           python -m pip install -r requirements-ppt-integration.txt
-          npm install --prefix "$RUNNER_TEMP/pptx-tools" --no-audit --no-fund $(tr '\n' ' ' < requirements-npm.txt | sed 's/#.*//')
+          mkdir -p "$RUNNER_TEMP/pptx-tools"
+          npm install --prefix "$RUNNER_TEMP/pptx-tools" --no-audit --no-fund $(grep -v '^#' requirements-npm.txt | tr '\n' ' ')
       - name: Ensure browser and OS dependencies
         run: python -m playwright install --with-deps chromium
       - name: Install native math dependency
