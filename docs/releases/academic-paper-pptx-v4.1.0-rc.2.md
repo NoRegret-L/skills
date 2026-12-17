@@ -10,7 +10,7 @@ V4.1.0-RC.2 succeeds [V4.1.0-RC.1](academic-paper-pptx-v4.1.0-rc.1.md). All RC.1
 
 - Added a unified test entrypoint `tests/academic-paper-pptx/run_fast_tests.py`: auto-discovers `test_*.py` in two non-overlapping layers (`fast` / `integration`). The quality and integration workflows now call it.
 - Three previously omitted tests are now in the fast layer: `test_image_binding`, `test_restore_image`, `test_design_fingerprint`.
-- Expected CI timings (host measurement; CI actual is authoritative): fast ≈ 2.5 s at 95 tests locally; integration still ≈ 1–2 minutes; real conversion baseline ≈ 2 minutes.
+- Actual CI timings for this candidate: quality 20 s (was 17 s at RC.1), integration 1 m 26 s (was 1 m 7 s), converter 1 m 27 s (was 1 m 30 s), baseline 2 m 2 s (was 2 m 15 s). The wider fast-suite coverage adds ~3 s to quality; no acceptance gate was weakened to improve timings.
 
 ### P0 — three-line table semantics
 
@@ -53,8 +53,14 @@ Converter `dom-to-pptx@2.1.3`; MathJax `4.1.3` preview only; scheme B native OMM
 
 ## Verification status
 
-- CI run URL / source SHA: **pending** for RC.2. No run ID or commit SHA is asserted here.
-- Local timing expectations above are host measurements, not CI proofs.
+- Source commit: `1f93d5c50cbead264b8605ebdb57867e43cf1bf9` on `main` (account NoRegret-L).
+- All four workflows passed on this commit:
+  - [Quality](https://github.com/NoRegret-L/skills/actions/runs/50018172338) — success (20 s)
+  - [Converter](https://github.com/NoRegret-L/skills/actions/runs/50018172317) — success (1 m 27 s)
+  - [Integration](https://github.com/NoRegret-L/skills/actions/runs/50018174874) — success (1 m 26 s)
+  - [Baseline](https://github.com/NoRegret-L/skills/actions/runs/50018172351) — success (2 m 2 s; design smoke, full English 12-page, full Chinese 12-page, OfficeCLI native)
+- Local fast suite: 95 tests, 0 failures (2 environment-gated skips), ~2.5 s.
+- CI passing is structural/render evidence only, not Windows desktop or visual acceptance.
 
 ## Open gates
 
