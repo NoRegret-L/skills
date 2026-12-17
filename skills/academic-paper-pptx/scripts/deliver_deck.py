@@ -42,7 +42,7 @@ DEFAULT_DURATION_MINUTES = 15
 
 
 def _write(path, obj):
-    path.write_text(json.dumps(obj, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    path.write_text(json.dumps(obj, ensure_ascii=False, indent=2, default=str) + "\n", encoding="utf-8")
 
 
 def _build_notes(manifest, duration_minutes=DEFAULT_DURATION_MINUTES):
