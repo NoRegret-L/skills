@@ -1,3 +1,4 @@
+本地环境若缺失，最好使用 github ci actions workflows
 # Repository maintenance rules
 
 Read [ARCHITECTURE.md](ARCHITECTURE.md) before changing repository structure and follow the [development guide](docs/skill-development.md). The architecture document is authoritative for layout, dependency boundaries and compatibility.

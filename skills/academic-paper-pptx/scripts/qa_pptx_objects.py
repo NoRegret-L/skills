@@ -15,6 +15,37 @@ M="http://schemas.openxmlformats.org/officeDocument/2006/math"
 A14="http://schemas.microsoft.com/office/drawing/2010/main"
 def q(ns,name): return "{"+ns+"}"+name
 
+def _strip_cjk_linebreak_spaces(text):
+    """Remove spaces inserted by converter soft line breaks inside CJK words.
+
+    [根因] dom-to-pptx inserts `<a:br/>` for visual wrapping; native_text_blocks
+    renders it as a space. In Chinese this splits a word (`前馈网 BR 络`), so a
+    verified sentence appears broken even though its glyphs are all editable
+    and present. In Latin text the same space is a real word boundary.
+    [先验] A space is a line-break artifact only when both neighbours are CJK.
+    [闭环] Delete only CJK-CJK spaces; keep all Latin word boundaries, so
+    fabricated/missing English whitespace still fails the gate.
+    """
+    out = []
+    for i, ch in enumerate(text):
+        if ch != " ":
+            out.append(ch)
+            continue
+        prev = out[-1] if out else ""
+        nxt = text[i + 1] if i + 1 < len(text) else ""
+        if _is_cjk(prev) and _is_cjk(nxt):
+            continue
+        out.append(ch)
+    return "".join(out)
+
+
+def _is_cjk(ch):
+    return bool(ch) and ("\u4e00" <= ch <= "\u9fff" or
+                         "\u3400" <= ch <= "\u4dbf" or
+                         "\u3000" <= ch <= "\u303f" or
+                         "\uff00" <= ch <= "\uffef")
+
+
 def native_text_blocks(root):
     """Follow DrawingML paragraph/run boundaries; formatting is not whitespace.
 
@@ -78,7 +109,10 @@ def inspect(path, manifest, flat_style=False):
                 issues.append("Native formula identity/count mismatch on slide "+str(i+1))
             # Required text snippets must occur as actual DrawingML text, not OCR/images.
             for snippet in expected.get("text",[]):
-                if not snippet.strip() or not any(" ".join(snippet.split()) in block for block in normalized_blocks):
+                needle = " ".join(snippet.split())
+                if not needle or not any(
+                        needle in b or needle in _strip_cjk_linebreak_spaces(b)
+                        for b in normalized_blocks):
                     issues.append("Missing editable text on slide "+str(i+1)+": "+snippet)
             if not expected.get("text") and not want:
                 issues.append("No native content expectation on slide "+str(i+1))

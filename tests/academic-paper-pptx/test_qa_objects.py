@@ -51,6 +51,19 @@ class ObjectTests(unittest.TestCase):
         self.manifest["slides"][0]["text"]=["根因：注意力模型。"]
         self.assertEqual(qa.inspect(self.path,self.manifest)["status"],"FAIL")
 
+    def test_cjk_soft_linebreak_space_is_not_a_missing_snippet(self):
+        # Converter visual wrap: `<a:br/>` between two CJK characters is a soft
+        # line break, not a word boundary. The full editable sentence must pass.
+        self.assertEqual(
+            qa._strip_cjk_linebreak_spaces("编码器逐位置前馈网 络保持残差连接。"),
+            "编码器逐位置前馈网络保持残差连接。")
+        # Real CJK glyph substitution is never hidden by the helper.
+        self.assertNotIn(
+            "编码器逐位置前馈网络保持残差断开。",
+            qa._strip_cjk_linebreak_spaces("编码器逐位置前馈网 络保持残差连接。"))
+        # Latin word boundaries stay intact (fabricated whitespace must fail).
+        self.assertEqual(qa._strip_cjk_linebreak_spaces("Evidence A"), "Evidence A")
+
     def test_unrelated_text_shapes_do_not_create_a_match(self):
         self.fixture()
         with zipfile.ZipFile(self.path) as z:
