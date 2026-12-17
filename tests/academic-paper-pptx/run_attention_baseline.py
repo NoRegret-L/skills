@@ -40,15 +40,16 @@ def table_emphasis_for(tid, data):
     from the supplied Attention paper. No colour, threshold or position is
     used to infer a winner. Ties are listed explicitly.
     """
+    # Explicit cell coordinates from the paper's BLEU tables (higher is better).
+    # Cell-level avoids column ambiguity (Table 2 has two BLEU columns).
     if tid == "tbl-translation":
-        best = ["28.4", "41.0"]        # big model (EN-DE / EN-FR)
-        second = ["27.3", "38.1"]      # base model
+        best_cells, second_cells = [[2, 1], [2, 2]], [[1, 1], [1, 2]]
     elif tid == "tbl-ablation":
-        best = ["25.8", "25.8"]        # 8 heads (base) and 16 heads, tied
-        second = ["25.7"]               # learned positions
+        best_cells, second_cells = [[3, 1], [4, 1]], [[6, 1]]
     else:
         return None
-    return emphasis_manifest(data, "BLEU", "higher", best, second)
+    return {"metric": "BLEU", "direction": "higher",
+            "best_cells": best_cells, "second_cells": second_cells}
 
 # Formal NeurIPS 2017 version, not revised arXiv. Coordinates normalized from
 # the original page image, preserving diagram and labels; caption is separately cited.

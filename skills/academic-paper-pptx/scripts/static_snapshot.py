@@ -89,17 +89,16 @@ def _default_browser_factory():
     from playwright.sync_api import sync_playwright
 
     class _Browser:
-        def __init__(self, manager):
-            self._cm = manager
-            self._playwright = manager.__enter__()
-            self.browser = self._playwright.chromium.launch(headless=True)
+        def __init__(self, playwright):
+            self._playwright = playwright
+            self.browser = playwright.chromium.launch(headless=True)
 
         def new_page(self):
             return self.browser.new_page()
 
         def close(self):
             self.browser.close()
-            self._cm.__exit__(None, None, None)
+            self._playwright.stop()
 
     return _Browser(sync_playwright().start())
 

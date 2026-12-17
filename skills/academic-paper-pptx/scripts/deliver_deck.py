@@ -24,8 +24,17 @@ from normalize_flat import normalize
 from replace_table import cells
 from speaker_notes import write_notes
 from qa_pptx_objects import inspect as inspect_objects
-from qa_rendered_text import inspect as inspect_rendered_text
-from check_rendered_math import check_rendered_math
+
+# Render QA needs PyMuPDF. Import lazily when present so the fast pipeline and
+# its orchestration tests stay importable in the dependency-light quality job.
+try:
+    from qa_rendered_text import inspect as inspect_rendered_text
+except ImportError:
+    inspect_rendered_text = None
+try:
+    from check_rendered_math import check_rendered_math
+except ImportError:
+    check_rendered_math = None
 
 from pptx import Presentation
 
@@ -180,6 +189,8 @@ def deliver(source, receipt, converter, output, manifest, approval, *,
 
     # 6. Render QA: PDF page count, text coverage and native-formula visibility.
     if render:
+        if inspect_rendered_text is None or check_rendered_math is None:
+            raise RuntimeError("Render QA requires PyMuPDF and the rendered-text/math helpers")
         with tempfile.TemporaryDirectory() as td:
             subprocess.run(["libreoffice", "-env:UserInstallation=" + Path(td).as_uri(),
                             "--headless", "--convert-to", "pdf", "--outdir", str(output),
