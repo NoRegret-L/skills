@@ -140,7 +140,7 @@ def deliver(source, receipt, converter, output, manifest, approval, *,
     notes_ok = all("[建议时长" in s.notes_slide.notes_text_frame.text for s in deck.slides)
     if fig_check["mismatches"] or not notes_ok:
         raise RuntimeError("Final identity/notes gate failed: " + json.dumps(
-            {"figures": fig_check, "notes": notes_ok}, ensure_ascii=False))
+            {"figures": fig_check, "notes": notes_ok}, ensure_ascii=False, default=str))
     result = inspect_objects(final, manifest)
     flat = inspect_objects(final, manifest, flat_style=True)
     if result["issues"] or flat["issues"]:
