@@ -1,4 +1,4 @@
-# Scientific architecture diagram V1.2 — acceptance protocol
+# Scientific architecture diagram V1.3 — acceptance protocol
 
 Status: implemented preview; independent model behavior, standalone installation, and export-format visual verification remain pending. This document defines tests; no unexecuted case is described as passed.
 
@@ -28,9 +28,21 @@ Status: implemented preview; independent model behavior, standalone installation
 
 Do not fabricate figures, formulas, values or colors from the user-provided photographic reference. The photographed source is a *visual reference* only until the paper and figure ID are confirmed. Each introduced mechanism depiction must trace to one evidenced hypothesis; otherwise simplify.
 
+## V1.3 object-first regressions
+
+| Scenario | Required invariant |
+| --- | --- |
+| Transformer attention (Vaswani et al., 2017, Figs. 1–2, §3) | Preserve encoder–decoder and post-LN; trace Q/K/V projection, contraction axes, row-wise softmax, causal mask and value aggregation; distinguish synthetic examples from measurements |
+| Matrix multiplication | Highlight matching row/column and output element; verify dimensions and any displayed numeric values |
+| Non-mathematical pathway | Use evidenced entities and relations, not forced matrices |
+| Simple routine operation | Collapse when no explanatory relationship is lost; record rationale |
+| Local mechanism zoom | Preserve object identity or explicit replica relation; no false data-flow edges |
+
+Prior iterative Transformer demonstration produced HTML/SVG/PNG with MathJax vector formulas; qualitative improvement only, not a controlled independent A/B test. Chromium offline preview timed out; some inline mathematical labels remained plain text. Cross-disciplinary regression and independent installation remain NOT RUN. No stable-release claim.
+
 ## Method for evaluation
 
-Hold source content, target size, model/configuration and render environment constant while generating V1.1 vs V1.2. Record model/version, raw prompts, reference URLs/figure IDs, output HTML and SVG, real screenshots, correctness findings and per-gate pass/fail. Apply ablations to object mapping, layout, geometry, semantic color continuity and density control individually; report objective error counts, overlap/clipping/overflow, unreadable labels and revision attempts without arbitrary weighted aesthetic scores.
+Hold source content, target size, model/configuration and render environment constant while generating V1.2 vs V1.3. Record model/version, raw prompts, reference URLs/figure IDs, output HTML and SVG, real screenshots, correctness findings and per-gate pass/fail. Apply ablations to object-first intermediate representation, equation-to-visual mapping, expansion decisions, object mapping, layout, geometry, semantic color continuity and density control individually; report objective error counts, overlap/clipping/overflow, unreadable labels and revision attempts without arbitrary weighted aesthetic scores.
 
 Inspect independent Skills CLI installation, offline rendering, MathJax SVG presence and `data-tex`, unique SVG IDs, source/editability, no unsupported external dependencies, and exported SVG/PDF/PNG as requested. A static specification check cannot certify rendering. If a check cannot run, mark **NOT RUN** (not PASS). Sibling skills and current output contracts must remain unaffected.
 
