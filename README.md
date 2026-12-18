@@ -8,7 +8,7 @@ A collection of independent Agent Skills, starting with evidence-grounded academ
 | --- | --- | --- |
 | [academic-paper-pptx](skills/academic-paper-pptx/SKILL.md) | V4.1.0-RC.2 candidate | Evidence-grounded, editable academic presentations |
 | [academic-paper-reading](skills/academic-paper-reading/SKILL.md) | V1.1 lightweight preview; behavioral validation pending | Source-grounded, human-stepwise paper understanding and critical analysis |
-| [scientific-architecture-diagram](skills/scientific-architecture-diagram/SKILL.md) | V1.1 preview; behavioral validation pending | HTML-first, source-grounded scientific diagrams across disciplines |
+| [scientific-architecture-diagram](skills/scientific-architecture-diagram/SKILL.md) | V1.2 preview; behavioral validation pending | HTML-first, source-grounded diagrams with conditional mathematical visual grammar and adaptive panels |
 
 ## Installation
 
@@ -44,7 +44,7 @@ Source intake → method dependency reconstruction → original-figure-guided ma
 
 ## Scientific architecture diagrams
 
-Source-grounded structure → relevant original-figure references and adaptive visual design → editable HTML/SVG → LaTeX rendering → visual and scientific checks. Install independently with `npx skills add NoRegret-L/skills --skill scientific-architecture-diagram`. See the [acceptance protocol](tests/scientific-architecture-diagram/README.md). Preview status: independent behavior and installation validation pending.
+Source-grounded structure → original-figure references → mathematical object/relationship mapping → adaptive panels and semantic color tracking → editable HTML/SVG → LaTeX rendering → scientific, visual, rendering and engineering gates. Install independently with `npx skills add NoRegret-L/skills --skill scientific-architecture-diagram`. See the [acceptance protocol](tests/scientific-architecture-diagram/README.md). Preview status: independent behavior and installation validation pending.
 
 ## Academic paper presentations
 
