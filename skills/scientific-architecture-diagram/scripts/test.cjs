@@ -21,3 +21,9 @@ validateShapes(graph,es);
 assert.throws(()=>validateShapes(graph,[{...es[0],sources:['b']},es[1]]),/disagree/);
 assert.throws(()=>validateShapes(graph,es.map(({inputIndex,...e})=>e)),/inputIndex/);
 graph.get('c').shapeRule={op:'MatMul'};validateShapes(graph,es);
+
+const values=new Map([['p',{ports:[{id:'q',direction:'output',valueShape:[2,3]},{id:'v',direction:'output',valueShape:[2,4]}]}],['z',{shape:[3,2],shapeRule:{op:'Transpose'}}]]);
+const own=new Map([['q','p'],['v','p']]);
+validateShapes(values,[{sources:['q'],targets:['z']}],own);
+assert.throws(()=>validateShapes(values,[{sources:['v'],targets:['z']}],own),/Output shape mismatch/);
+assert.throws(()=>validateShapes(values,[{sources:['p'],targets:['z']}],own),/Explicit output Value/);

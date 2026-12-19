@@ -107,3 +107,6 @@ WebCola 仅修复无边、无端口、无嵌套的平面节点重叠，之后仍
 
 ### V2.2 数据流一致性门禁
 形状校验从实际 edges 读取输入；多输入算子必须在边上提供从零开始的连续 inputIndex。旧 shapeRule.inputs 可省略，若存在必须与实际边完全一致。端口映射到所属节点；当前仅支持单输出形状，不支持多输出 Value 或控制边。比较组中任一维度映射不足一个 SVG 用户单位时整组退回明确标注的非比例示意。该门禁不是完整 ONNX IR。Kiwi 与 libavoid-js 尚未接入，WebCola 保留。
+
+### V2.3 端口 Value 语义
+输出端口可声明 direction: output、valueShape、valueAxes；端口 ID 即 Value ID。下游形状规则读取实际源端口的 Value 形状，禁止对有显式 Value 的生产者使用含糊节点引用。多输出生产者的形状来自显式证据，暂不支持多输出算子自动推断。ELK 默认正交路由。Kiwi、libavoid-js 和锁文件仍未接入；保留 WebCola。此版本不是完整 ONNX IR。
