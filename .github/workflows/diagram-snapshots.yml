@@ -1,0 +1,27 @@
+name: Diagram snapshot candidates
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/diagram-snapshots.yml'
+permissions:
+  contents: read
+jobs:
+  candidates:
+    runs-on: ubuntu-24.04
+    container: mcr.microsoft.com/playwright:v1.51.1-noble
+    defaults:
+      run:
+        working-directory: skills/scientific-architecture-diagram/
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node scripts/visual.cjs
+      - run: npx playwright test --config=playwright.config.cjs --update-snapshots
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reviewed-baseline-candidates
+          path: skills/scientific-architecture-diagram/visual-tests/diagram.spec.cjs-snapshots

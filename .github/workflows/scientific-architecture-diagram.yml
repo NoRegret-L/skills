@@ -31,7 +31,7 @@ jobs:
           path: ~/.npm
           key: scientific-diagram-npm-${{ runner.os }}-${{ hashFiles('skills/scientific-architecture-diagram/package*.json') }}
       - run: |
-          if test -f package-lock.json; then npm ci --ignore-scripts --no-audit --no-fund; else npm install --ignore-scripts --no-audit --no-fund; fi
+          npm ci --ignore-scripts --no-audit --no-fund
       - run: |
           node scripts/compile.cjs examples/minimal.json /tmp/scientific.svg /tmp/scientific.png
           test -s /tmp/scientific.svg
@@ -70,7 +70,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: if test -f package-lock.json; then npm ci --ignore-scripts --no-audit --no-fund; else npm install --ignore-scripts --no-audit --no-fund; fi
+      - run: npm ci --ignore-scripts --no-audit --no-fund
       - name: SPOrE capability
         run: node scripts/probe-spore.cjs
       - name: libavoid integration
@@ -87,7 +87,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: if test -f package-lock.json; then npm ci --ignore-scripts --no-audit --no-fund; else npm install --ignore-scripts --no-audit --no-fund; fi
+      - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: node scripts/visual.cjs
       - name: Compare reviewed snapshots
         run: npx playwright test --config=playwright.config.cjs --update-snapshots=none
