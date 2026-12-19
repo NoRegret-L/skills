@@ -34,6 +34,9 @@ if(process.env.DIAGRAM_ONNX_VALUES)require('./onnx-values.cjs').verifyValues(ori
 if(process.env.DIAGRAM_ONNX_TOPOLOGY){
  const graph=JSON.parse(fs.readFileSync(process.env.DIAGRAM_ONNX_TOPOLOGY,'utf8'));
  require('./onnx-topology.cjs').verifyTopology(originals,edges,graph);
+ const values={...graph.values};
+ for(const op of graph.nodes)if(op.outputs.length===1&&Object.hasOwn(values,op.outputs[0]))values[op.id]=values[op.outputs[0]];
+ require('./onnx-values.cjs').verifyValues(originals,values);
 }
 const scaleMap=scales(originals);
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'scientific-diagram-'));

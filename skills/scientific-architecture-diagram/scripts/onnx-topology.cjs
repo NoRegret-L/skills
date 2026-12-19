@@ -15,6 +15,12 @@ function verifyTopology(nodes,edges,graph){
   if(!op)throw Error('Missing ONNX operator '+n.id);
   if(op.domain&&op.domain!=='ai.onnx')throw Error('Unsupported ONNX domain '+op.domain);
   if((n.shapeRule?.op??n.operation)!==op.op)throw Error('ONNX operator mismatch '+n.id);
+  if(op.unsupportedAttributes?.length)throw Error('Unsupported ONNX attributes '+n.id);
+  const attrs=op.attributes??{};
+  for(const key of Object.keys(attrs)){
+   if(!['axis','perm'].includes(key)||!n.shapeRule||JSON.stringify(n.shapeRule[key])!==JSON.stringify(attrs[key]))throw Error('ONNX attribute mismatch '+n.id+' '+key);
+  }
+  for(const key of ['axis','perm'])if(n.shapeRule?.[key]!==undefined&&!Object.hasOwn(attrs,key))throw Error('Unverified ONNX attribute '+n.id+' '+key);
   seen.add(n.id);
   const incoming=edges.filter(e=>(ports.get(e.targets[0])?.owner??e.targets[0])===n.id);
   const expected=op.inputs.map((v,i)=>[v,i]).filter(([v])=>v!=='');

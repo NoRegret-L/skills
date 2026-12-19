@@ -23,7 +23,7 @@ def main():
     with open(args.output, "w", encoding="utf-8") as out:
         graph = model.graph
         topology = {"values": values, "nodes": [
-            {"id": n.name, "op": n.op_type, "domain": n.domain, "inputs": list(n.input), "outputs": list(n.output)}
+            {"id": n.name, "op": n.op_type, "domain": n.domain, "inputs": list(n.input), "outputs": list(n.output), "attributes": {a.name: onnx.helper.get_attribute_value(a) for a in n.attribute if a.type in (onnx.AttributeProto.INT, onnx.AttributeProto.INTS)}, "unsupportedAttributes": [a.name for a in n.attribute if a.type not in (onnx.AttributeProto.INT, onnx.AttributeProto.INTS)]}
             for n in graph.node
         ]}
         json.dump(topology if args.topology else values, out, indent=2)

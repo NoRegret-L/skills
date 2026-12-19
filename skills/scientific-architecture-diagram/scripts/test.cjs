@@ -54,3 +54,9 @@ const modelEdges=[{sources:['q'],targets:['sub'],inputIndex:0},{sources:['k'],ta
 assert.equal(verifyTopology(modelNodes,modelEdges,modelGraph),1);
 assert.throws(()=>verifyTopology(modelNodes,modelEdges.map(e=>({...e,inputIndex:1-e.inputIndex})),modelGraph),/identity mismatch/);
 assert.throws(()=>verifyTopology(modelNodes,modelEdges.slice(1),modelGraph),/count mismatch/);
+
+const transNodes=new Map([['q',{id:'q',shape:[2,2]}],['tr',{id:'tr',shape:[2,2],shapeRule:{op:'Transpose',perm:[1,0]}}]]);
+const transEdges=[{sources:['q'],targets:['tr']}];
+const transGraph={nodes:[{id:'tr',op:'Transpose',inputs:['q'],outputs:['z'],attributes:{perm:[1,0]}}]};
+assert.equal(verifyTopology(transNodes,transEdges,transGraph),1);
+assert.throws(()=>verifyTopology(transNodes,transEdges,{nodes:[{...transGraph.nodes[0],attributes:{perm:[0,1]}}]}),/attribute mismatch/);
