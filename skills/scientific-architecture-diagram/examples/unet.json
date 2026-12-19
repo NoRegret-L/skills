@@ -1,0 +1,82 @@
+{
+  "id": "root",
+  "children": [
+    {
+      "id": "input",
+      "label": "input",
+      "source": "Synthetic topology regression"
+    },
+    {
+      "id": "enc",
+      "label": "enc",
+      "source": "Synthetic topology regression"
+    },
+    {
+      "id": "bottleneck",
+      "label": "bottleneck",
+      "source": "Synthetic topology regression"
+    },
+    {
+      "id": "dec",
+      "label": "dec",
+      "source": "Synthetic topology regression"
+    },
+    {
+      "id": "output",
+      "label": "output",
+      "source": "Synthetic topology regression"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e0",
+      "sources": [
+        "input"
+      ],
+      "targets": [
+        "enc"
+      ],
+      "source": "Synthetic topology regression"
+    },
+    {
+      "id": "e1",
+      "sources": [
+        "enc"
+      ],
+      "targets": [
+        "bottleneck"
+      ],
+      "source": "Synthetic topology regression"
+    },
+    {
+      "id": "e2",
+      "sources": [
+        "bottleneck"
+      ],
+      "targets": [
+        "dec"
+      ],
+      "source": "Synthetic topology regression"
+    },
+    {
+      "id": "e3",
+      "sources": [
+        "enc"
+      ],
+      "targets": [
+        "dec"
+      ],
+      "source": "Synthetic topology regression"
+    },
+    {
+      "id": "e4",
+      "sources": [
+        "dec"
+      ],
+      "targets": [
+        "output"
+      ],
+      "source": "Synthetic topology regression"
+    }
+  ]
+}

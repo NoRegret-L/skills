@@ -1,0 +1,82 @@
+{
+  "id": "root",
+  "children": [
+    {
+      "id": "input",
+      "label": "input",
+      "source": "Synthetic topology regression"
+    },
+    {
+      "id": "conv1",
+      "label": "conv1",
+      "source": "Synthetic topology regression"
+    },
+    {
+      "id": "conv2",
+      "label": "conv2",
+      "source": "Synthetic topology regression"
+    },
+    {
+      "id": "add",
+      "label": "add",
+      "source": "Synthetic topology regression"
+    },
+    {
+      "id": "output",
+      "label": "output",
+      "source": "Synthetic topology regression"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e0",
+      "sources": [
+        "input"
+      ],
+      "targets": [
+        "conv1"
+      ],
+      "source": "Synthetic topology regression"
+    },
+    {
+      "id": "e1",
+      "sources": [
+        "conv1"
+      ],
+      "targets": [
+        "conv2"
+      ],
+      "source": "Synthetic topology regression"
+    },
+    {
+      "id": "e2",
+      "sources": [
+        "conv2"
+      ],
+      "targets": [
+        "add"
+      ],
+      "source": "Synthetic topology regression"
+    },
+    {
+      "id": "e3",
+      "sources": [
+        "input"
+      ],
+      "targets": [
+        "add"
+      ],
+      "source": "Synthetic topology regression"
+    },
+    {
+      "id": "e4",
+      "sources": [
+        "add"
+      ],
+      "targets": [
+        "output"
+      ],
+      "source": "Synthetic topology regression"
+    }
+  ]
+}

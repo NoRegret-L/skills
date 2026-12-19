@@ -1,0 +1,107 @@
+{
+  "id": "root",
+  "children": [
+    {
+      "id": "input",
+      "label": "input",
+      "source": "Synthetic topology regression"
+    },
+    {
+      "id": "q",
+      "label": "q",
+      "source": "Synthetic topology regression"
+    },
+    {
+      "id": "k",
+      "label": "k",
+      "source": "Synthetic topology regression"
+    },
+    {
+      "id": "v",
+      "label": "v",
+      "source": "Synthetic topology regression"
+    },
+    {
+      "id": "attention",
+      "label": "attention",
+      "source": "Synthetic topology regression"
+    },
+    {
+      "id": "output",
+      "label": "output",
+      "source": "Synthetic topology regression"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e0",
+      "sources": [
+        "input"
+      ],
+      "targets": [
+        "q"
+      ],
+      "source": "Synthetic topology regression"
+    },
+    {
+      "id": "e1",
+      "sources": [
+        "input"
+      ],
+      "targets": [
+        "k"
+      ],
+      "source": "Synthetic topology regression"
+    },
+    {
+      "id": "e2",
+      "sources": [
+        "input"
+      ],
+      "targets": [
+        "v"
+      ],
+      "source": "Synthetic topology regression"
+    },
+    {
+      "id": "e3",
+      "sources": [
+        "q"
+      ],
+      "targets": [
+        "attention"
+      ],
+      "source": "Synthetic topology regression"
+    },
+    {
+      "id": "e4",
+      "sources": [
+        "k"
+      ],
+      "targets": [
+        "attention"
+      ],
+      "source": "Synthetic topology regression"
+    },
+    {
+      "id": "e5",
+      "sources": [
+        "v"
+      ],
+      "targets": [
+        "attention"
+      ],
+      "source": "Synthetic topology regression"
+    },
+    {
+      "id": "e6",
+      "sources": [
+        "attention"
+      ],
+      "targets": [
+        "output"
+      ],
+      "source": "Synthetic topology regression"
+    }
+  ]
+}
