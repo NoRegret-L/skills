@@ -1,0 +1,35 @@
+name: Scientific architecture diagram tools
+on:
+  push:
+    paths:
+      - 'skills/scientific-architecture-diagram/**'
+      - '.github/workflows/scientific-architecture-diagram.yml'
+  pull_request:
+    paths:
+      - 'skills/scientific-architecture-diagram/**'
+      - '.github/workflows/scientific-architecture-diagram.yml'
+permissions:
+  contents: read
+concurrency:
+  group: scientific-diagram-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: skills/scientific-architecture-diagram
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: scientific-diagram-npm-${{ runner.os }}-${{ hashFiles('skills/scientific-architecture-diagram/package.json') }}
+      - run: npm install --ignore-scripts --no-audit --no-fund
+      - run: |
+          node --check scripts/layout.cjs
+          node --check scripts/math.cjs
+          node --check scripts/render.cjs

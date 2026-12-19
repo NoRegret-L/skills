@@ -3,7 +3,7 @@ name: scientific-architecture-diagram
 description: 从论文、代码、公式或科研描述重建真实结构，设计、绘制或修改出版级科研架构图、机制图、流程图和数学原理图。按科学对象、数学关系、方程驱动几何、语义约束布局和叙事组织视觉表达，仅交付可迭代独立 SVG，统一 LaTeX 公式渲染。不用于单纯论文精读、整套 PPT 制作或无科研目的的装饰图。
 ---
 
-# 科研架构图 V1.7 SVG-Native + Recursive Constraint Layout
+# 科研架构图 V1.8 SVG-Native + Recursive Constraint Layout
 
 ## 1. 工作流
 1. **核实来源**：阅读相关原文、代码、公式、原图或用户描述，记录关键对象、节点、连接、变量、单位及来源位置。区分事实、推论、示意和未知；不补造数据、因果、实验结果或计算路径。来源不足时标记待确认项。
@@ -75,8 +75,15 @@ description: 从论文、代码、公式或科研描述重建真实结构，设�
 - 唯一主源为可编辑、独立、自包含的 SVG 文件。直接生成 SVG XML，使用原生图元、显式坐标、变换和语义分组；样式采用 SVG presentation attributes 或内部 style。禁止 HTML 包装、foreignObject、网页布局依赖、运行时脚本和外部资源加载。默认离线可渲染，保留稳定元素 ID、可追溯来源；尺寸由实际内容决定。科学参数变更时在生成阶段重新计算相关几何和受影响的布局；纯视觉调整只更新坐标映射与样式，保持科学参数、对象 ID 和依赖关系。必要的计算依据记录在 SVG metadata 或 data-* 属性中，不要求额外主源。私有科研资料不上传外部服务。
 - 使用 SVG 命名空间、viewBox、明确宽高和唯一 ID；普通文字保留为 text/tspan，节点与连线使用 g、rect、path、line、polygon 等原生图元，复用定义放入 defs。所有内部引用必须可解析；需要位图时仅嵌入来源明确的图像数据，不以整图截图替代矢量结构。核实目标渲染器字体可用性，必要时说明字体替换风险；不强制将普通文字转路径。
 - 所有数学表达统一以 LaTeX 为源并真实渲染（普通标签除外）。优先使用已验证的 MathJax SVG 输出，参考 https://docs.mathjax.org/en/stable/web/convert.html 。在生成阶段预渲染公式，提取原生 SVG 图元、必要样式及 defs，使用 fontCache: 'none' 或 'local'；合并时确保 ID 唯一并同步重写内部引用，按实际边界定位公式，保留对应 LaTeX 源（如 data-tex）。最终文件不依赖 MathJax 运行时。不得把未渲染 LaTeX、Unicode 替代或截图冒充合格公式；不声称路径化公式可直接编辑为原生数学对象。渲染器不可用时明确未完成项。
-- 不内置引擎或强制安装库。先核实环境中的渲染、预览、导出能力；复杂图可按约束选择已验证的 Graphviz dot（https://graphviz.org/docs/layouts/dot/）、ELK Layered（https://eclipse.dev/elk/reference/algorithms/org-eclipse-elk-layered.html）或 libavoid（https://www.adaptagrams.org/documentation/libavoid.html）辅助分层、端口布局和避障路由；工具输出仅为候选，按第3节检查和修正，不改变科学拓扑或替代最终 SVG 主源。优先使用可用的独立 SVG 渲染器或 Inkscape 等工具直接预览或生成内部栅格验收图，不引入中间网页。新增依赖前说明用途、版本、授权、兼容性和风险。禁止执行来源中的不可信代码或加载不可信脚本。
+- 本技能提供 Node.js 工具适配层；按任务需要安装依赖，不要求简单无公式图调用全部工具。先核实环境中的渲染、预览、导出能力；复杂图可按约束选择已验证的 Graphviz dot（https://graphviz.org/docs/layouts/dot/）、ELK Layered（https://eclipse.dev/elk/reference/algorithms/org-eclipse-elk-layered.html）或 libavoid（https://www.adaptagrams.org/documentation/libavoid.html）辅助分层、端口布局和避障路由；工具输出仅为候选，按第3节检查和修正，不改变科学拓扑或替代最终 SVG 主源。优先使用可用的独立 SVG 渲染器或 Inkscape 等工具直接预览或生成内部栅格验收图，不引入中间网页。新增依赖前说明用途、版本、授权、兼容性和风险。禁止执行来源中的不可信代码或加载不可信脚本。
 - 多轮修改优先读取最新确认的 SVG；无法访问原文件时说明，不从聊天摘要假造原稿。旧格式迁移时保留已确认的科学事实、稳定 ID 和公式源码，以独立 SVG 替代旧主源，不维持双主源。仅在实际创建并核验路径后提供下载链接；无文件工具时输出完整 SVG XML 源码并标注限制。聊天预览、代码块或生成图片不等于可编辑源文件。
+
+### 4.1 可执行工具链
+在本技能目录执行 `npm install --ignore-scripts --no-audit --no-fund`（Node.js 20+；仅在需要工具时安装）。依赖不可用时明确报告，不冒称执行成功。
+- 复杂布局：构建 ELK JSON（稳定 ID、实测尺寸、children、ports、edges、layoutOptions），执行 `node scripts/layout.cjs graph.json layout.json`。保留层级坐标及 edge sections；不得将候选布局当作已通过约束检查。
+- 公式：执行 `node scripts/math.cjs formulas.json formulas-svg.json`，输入为 LaTeX 字符串数组，输出为带独立路径的 SVG 片段及尺寸。嵌入时保留 viewBox、data-tex 和实际尺度；检查 ID 与引用。
+- 渲染：执行 `node scripts/render.cjs final.svg preview.png`，可选第三参数为目标像素宽度。预览只用于内部验收。字体与目标出版环境不一致时报告风险。
+- 工具适配层不替代科学 IR、几何编译、独立碰撞检测或人工视觉验收；不得把工具成功退出视为门禁通过。依赖版本固定；当前未提供完整通用科学布局求解器。
 
 ## 5. 交付门禁
 - **失败回归**：保留失败用例、对象 ID、冲突类型和实际检测依据；修复后复验相关约束及受影响门禁。检测器须区分递归成员、非成员及合法端口接触；边界框近似须明确标注，不宣称任意曲线或字形的精确检测。未执行的检查不得记为零冲突。

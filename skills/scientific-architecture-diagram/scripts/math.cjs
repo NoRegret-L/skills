@@ -1,0 +1,24 @@
+'use strict';
+const fs = require('node:fs');
+const {mathjax} = require('mathjax-full/js/mathjax.js');
+const {TeX} = require('mathjax-full/js/input/tex.js');
+const {SVG} = require('mathjax-full/js/output/svg.js');
+const {liteAdaptor} = require('mathjax-full/js/adaptors/liteAdaptor.js');
+const {RegisterHTMLHandler} = require('mathjax-full/js/handlers/html.js');
+const {AllPackages} = require('mathjax-full/js/input/tex/AllPackages.js');
+const [input, output] = process.argv.slice(2);
+if (!input || !output) throw new Error('Usage: node math.cjs formulas.json formulas-svg.json');
+const adaptor = liteAdaptor();
+RegisterHTMLHandler(adaptor);
+const doc = mathjax.document('', {InputJax:new TeX({packages:AllPackages.filter(p => !['require','autoload','html'].includes(p))}), OutputJax:new SVG({fontCache:'none'})});
+const formulas = JSON.parse(fs.readFileSync(input,'utf8'));
+if (!Array.isArray(formulas) || formulas.some(x => typeof x !== 'string')) throw new Error('Expected LaTeX string array');
+const result = formulas.map(tex => {
+  const node = doc.convert(tex, {display:true});
+  const svg = adaptor.firstChild(node);
+  const xml = adaptor.outerHTML(svg);
+  if (xml.includes('data-mjx-error')) throw new Error('MathJax failed: '+tex);
+  adaptor.setAttribute(svg,'data-tex',tex);
+  return {tex, width:adaptor.getAttribute(svg,'width'), height:adaptor.getAttribute(svg,'height'), viewBox:adaptor.getAttribute(svg,'viewBox'), svg:adaptor.outerHTML(svg)};
+});
+fs.writeFileSync(output,JSON.stringify(result,null,2));
