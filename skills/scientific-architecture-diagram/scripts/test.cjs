@@ -60,3 +60,9 @@ const transEdges=[{sources:['q'],targets:['tr']}];
 const transGraph={nodes:[{id:'tr',op:'Transpose',inputs:['q'],outputs:['z'],attributes:{perm:[1,0]}}]};
 assert.equal(verifyTopology(transNodes,transEdges,transGraph),1);
 assert.throws(()=>verifyTopology(transNodes,transEdges,{nodes:[{...transGraph.nodes[0],attributes:{perm:[0,1]}}]}),/attribute mismatch/);
+
+const measureText=require('./geometry.cjs').measure;
+for(const label of ['input','q','k','v','Transformer attention']){
+ const b=measureText('<text x="0" y="0" font-family="sans-serif" font-size="12">'+label+'</text>');
+ assert.ok(b.width>0&&b.height>0,label);
+}

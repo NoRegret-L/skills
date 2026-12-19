@@ -5,8 +5,8 @@ const font=12,pad=font/2;
 function measure(body){
   const svg='<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1" overflow="visible">'+body+'</svg>';
   const r=new Resvg(svg);
-  if(typeof r.innerBBox!=='function')throw Error('resvg innerBBox unavailable');
-  const b=r.innerBBox();
+  if(typeof r.getBBox!=='function')throw Error('resvg getBBox unavailable');
+  const b=r.getBBox();
   if(!b||![b.x,b.y,b.width,b.height].every(Number.isFinite))throw Error('Cannot measure content; check fonts');
   return b;
 }
@@ -43,4 +43,4 @@ function prepare(n,m,esc,scale){
   return {width,height,pad,parts};
 }
 function glyph(m){let y=m.pad;return m.parts.map(p=>{const x=(m.width-p.b.width)/2-p.b.x,dy=y-p.b.y;y+=p.b.height+m.pad;return '<g transform="translate('+x+' '+dy+')">'+p.body+'</g>';}).join('');}
-module.exports={prepare,glyph};
+module.exports={prepare,glyph,measure};
