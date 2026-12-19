@@ -8,7 +8,7 @@ const {Box, Segment, Point} = require('@flatten-js/core');
 const {prepare, glyph} = require('./geometry.cjs');
 const {validateShapes, scales} = require('./shapes.cjs');
 const {repair} = require('./repair.cjs');
-const {fitCanvas,validateRoutes}=require('./quality.cjs');
+const {fitCanvas,validateRoutes,sceneBounds}=require('./quality.cjs');
 const schema = require('../ir.schema.json');
 const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
 const [input,output,preview] = process.argv.slice(2);
@@ -102,9 +102,9 @@ try {
   if(problems.length)throw Error(problems.join('\n'));
   const w=layout.width,h=layout.height;
   if(![w,h].every(v=>Number.isFinite(v)&&v>0))throw Error('Invalid canvas');
-  const lines=routes.map(r=>'<polyline fill="none" stroke="#344054" marker-end="url(#diagram-arrow)" points="'+r.pts.map(p=>p.x+','+p.y).join(' ')+'"/>');
+  const lines=routes.map(r=>'<polyline fill="none" stroke="#344054" stroke-linejoin="round" marker-end="url(#diagram-arrow)" points="'+r.pts.map(p=>p.x+','+p.y).join(' ')+'"/>');
   const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'"><metadata>'+esc(JSON.stringify(ir))+'</metadata><defs><marker id="diagram-arrow" markerWidth="7" markerHeight="7" refX="7" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7 Z" fill="#344054"/></marker></defs>'+backgrounds.join('')+lines.join('')+labels.join('')+'</svg>';
-  fs.writeFileSync(output,fitCanvas(svg,w,h));
+  fs.writeFileSync(output,fitCanvas(svg,w,h,sceneBounds(boxes,routes)));
   if(preview)run('render.cjs',output,preview);
   console.error('Measured content and coarse geometry checks completed; marker, stroke, exact glyph collision and scientific correctness require separate review.');
 } finally {fs.rmSync(tmp,{recursive:true,force:true});}

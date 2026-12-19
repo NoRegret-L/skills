@@ -38,6 +38,11 @@ assert.throws(()=>verifyValues(new Map([['a',{id:'a',shape:[2,3]}]]),{a:[2,4]}),
 
 assert.throws(()=>verifyValues(new Map([['a',{id:'a',shape:[2]}],['b',{id:'b',shape:[2]}]]),{a:[2]}),/Missing ONNX Value ID/);
 
-const {fitCanvas}=require('./quality.cjs');
-const fitted=fitCanvas('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20"><rect x="18" y="2" width="5" height="5"/></svg>',20,20);
+const {fitCanvas,sceneBounds}=require('./quality.cjs');
+const fitted=fitCanvas('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20"><rect x="18" y="2" width="5" height="5"/></svg>',20,20,[[18,2,23,7]]);
 assert.match(fitted,/width="23"/);
+
+const bounds=sceneBounds([{box:{xmin:0,ymin:0,xmax:20,ymax:20}}],[{id:'e',pts:[{x:0,y:0},{x:10,y:0}]}]);
+assert.deepEqual(bounds[0],[-.5,-.5,20.5,20.5]);
+assert.ok(bounds.some(b=>b[1]===-3.5));
+assert.throws(()=>fitCanvas('',20,20),/Explicit unclipped/);
