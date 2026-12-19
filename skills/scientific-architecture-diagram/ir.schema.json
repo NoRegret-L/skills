@@ -36,8 +36,6 @@
       "required": [
         "id",
         "label",
-        "width",
-        "height",
         "source"
       ],
       "properties": {
@@ -112,6 +110,34 @@
           "additionalProperties": {
             "type": "string"
           }
+        },
+        "kind": {
+          "enum": [
+            "module",
+            "tensor",
+            "matrix",
+            "feature-map",
+            "operator"
+          ]
+        },
+        "shape": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "axes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "operation": {
+          "type": "string",
+          "minLength": 1
         }
       },
       "additionalProperties": false

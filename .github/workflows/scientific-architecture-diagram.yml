@@ -35,3 +35,5 @@ jobs:
           node scripts/compile.cjs examples/minimal.json /tmp/scientific.svg /tmp/scientific.png
           test -s /tmp/scientific.svg
           test -s /tmp/scientific.png
+          node scripts/compile.cjs examples/scientific.json /tmp/scientific-glyph.svg /tmp/scientific-glyph.png
+          test -s /tmp/scientific-glyph.svg

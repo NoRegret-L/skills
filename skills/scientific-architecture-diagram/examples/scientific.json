@@ -1,0 +1,39 @@
+{
+  "id": "root",
+  "children": [
+    {
+      "id": "q",
+      "label": "Q",
+      "kind": "matrix",
+      "shape": [
+        64,
+        32
+      ],
+      "axes": [
+        "token",
+        "feature"
+      ],
+      "source": "Synthetic example"
+    },
+    {
+      "id": "k",
+      "label": "Projection",
+      "kind": "operator",
+      "operation": "identity",
+      "tex": "Y=Q",
+      "source": "Synthetic example"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e",
+      "sources": [
+        "q"
+      ],
+      "targets": [
+        "k"
+      ],
+      "source": "Synthetic identity"
+    }
+  ]
+}

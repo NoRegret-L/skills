@@ -5,6 +5,7 @@ const path = require('node:path');
 const {execFileSync} = require('node:child_process');
 const Ajv = require('ajv');
 const {Box, Segment, Point} = require('@flatten-js/core');
+const {prepare, glyph} = require('./geometry.cjs');
 const schema = require('../ir.schema.json');
 const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
 const [input,output,preview] = process.argv.slice(2);
@@ -31,7 +32,8 @@ try {
   fs.writeFileSync(file('tex.json'),JSON.stringify(texNodes.map(n=>n.tex)));
   run('math.cjs',file('tex.json'),file('math.json'));
   const math=new Map(JSON.parse(fs.readFileSync(file('math.json'),'utf8')).map((m,i)=>[texNodes[i].id,m]));
-  function clean(n){const {label,tex,source,...rest}=n;return {...rest,...(n.children?{children:n.children.map(clean)}:{}),...(n.edges?{edges:n.edges.map(({source,...e})=>e)}:{})};}
+  const measured = new Map([...originals.values()].filter(n=>n!==ir).map(n=>[n.id,prepare(n,math.get(n.id),esc)]));
+  function clean(n){const {label,tex,source,kind,shape,axes,operation,...rest}=n; const m=measured.get(n.id); if(m){rest.width=m.width;rest.height=m.height;if(n.children?.length)rest.layoutOptions={...rest.layoutOptions,'elk.padding':`[top=${m.height},left=${m.pad},bottom=${m.pad},right=${m.pad}]`};}return {...rest,...(n.children?{children:n.children.map(clean)}:{}),...(n.edges?{edges:n.edges.map(({source,...e})=>e)}:{})};}
   fs.writeFileSync(file('graph.json'),JSON.stringify(clean(ir)));
   run('layout.cjs',file('graph.json'),file('layout.json'));
   const layout=JSON.parse(fs.readFileSync(file('layout.json'),'utf8'));
@@ -44,18 +46,12 @@ try {
       const box=new Box(x,y,x+w,y+h);
       boxes.push({id:n.id,box,anc,ports:(n.ports||[]).map(p=>p.id)});
       backgrounds.push('<rect id="'+esc('node-'+n.id)+'" x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="4" fill="'+(n.children?.length?'#f5f7fa':'#ffffff')+'" stroke="#344054"/>');
-      const m=math.get(n.id);
-      if(m){
-        // MathJax SVG paths are local; reject IDs/references rather than silently collide.
-        if(/\bid\s*=|\b(?:href|xlink:href)\s*=|url\s*\(/i.test(m.svg))throw Error('Formula requires reference-aware embedding: '+n.id);
-        const vb=m.viewBox.split(/\s+/).map(Number);
-        if(vb.length!==4||!vb.every(Number.isFinite)||vb[2]<=0||vb[3]<=0)throw Error('Invalid formula viewBox');
-        const body=m.svg.replace(/^<svg\b[^>]*>/,'').replace(/<\/svg>\s*$/,'');
-        const fw=w-12,fh=h-28;
-        if(fw<=0||fh<=0)throw Error('Formula container too small '+n.id);
-        labels.push('<svg x="'+(x+6)+'" y="'+(y+22)+'" width="'+fw+'" height="'+fh+'" viewBox="'+esc(m.viewBox)+'" data-tex="'+esc(m.tex)+'" color="#101828">'+body+'</svg>');
-      }
-      labels.push('<text x="'+(x+w/2)+'" y="'+(n.children?.length||m?y+15:y+h/2)+'" text-anchor="middle" dominant-baseline="middle" font-family="sans-serif" font-size="12" fill="#101828">'+esc(orig.label)+'</text>');
+      const m=measured.get(n.id);
+      if(w<m.width||h<m.height)throw Error('Layout shrank measured content: '+n.id);
+      const gx=x+(w-m.width)/2,gy=y+(n.children?.length?0:(h-m.height)/2);
+      labels.push('<g transform="translate('+gx+' '+gy+')">'+glyph(m)+'</g>');
+      boxes[boxes.length-1].content=new Box(gx+m.pad,gy+m.pad,gx+m.width-m.pad,gy+m.height-m.pad);
+
     }
     for(const e of n.edges||[]){
       if(!e.sections?.length)throw Error('Missing edge sections '+e.id);
@@ -85,6 +81,13 @@ try {
       if(B.contains(seg.start)||B.contains(seg.end)||B.toSegments().some(side=>seg.intersect(side).length)) {problems.push('Route intersects node: '+r.id+' / '+b.id);break;}
     }
   }
+  for(const r of routes)for(const b of boxes){
+    if(!b.content)continue;
+    for(let i=1;i<r.pts.length;i++){
+      const a=r.pts[i-1],z=r.pts[i],seg=new Segment(new Point(a.x,a.y),new Point(z.x,z.y));
+      if(b.content.contains(seg.start)||b.content.contains(seg.end)||b.content.toSegments().some(side=>seg.intersect(side).length)){problems.push('Route intersects content: '+r.id+' / '+b.id);break;}
+    }
+  }
   if(problems.length)throw Error(problems.join('\n'));
   const w=layout.width,h=layout.height;
   if(![w,h].every(v=>Number.isFinite(v)&&v>0))throw Error('Invalid canvas');
@@ -92,5 +95,5 @@ try {
   const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'"><metadata>'+esc(JSON.stringify(ir))+'</metadata><defs><marker id="diagram-arrow" markerWidth="7" markerHeight="7" refX="7" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7 Z" fill="#344054"/></marker></defs>'+backgrounds.join('')+lines.join('')+labels.join('')+'</svg>';
   fs.writeFileSync(output,svg);
   if(preview)run('render.cjs',output,preview);
-  console.error('Coarse geometry checks completed; text, marker, endpoint clipping and scientific correctness require separate review.');
+  console.error('Measured content and coarse geometry checks completed; marker, stroke, exact glyph collision and scientific correctness require separate review.');
 } finally {fs.rmSync(tmp,{recursive:true,force:true});}
