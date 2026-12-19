@@ -38,6 +38,12 @@ if(process.env.DIAGRAM_ONNX_TOPOLOGY){
  for(const op of graph.nodes)if(op.outputs.length===1&&Object.hasOwn(values,op.outputs[0]))values[op.id]=values[op.outputs[0]];
  require('./onnx-values.cjs').verifyValues(originals,values);
 }
+if(process.env.DIAGRAM_ONNX_MODULES||process.env.DIAGRAM_ONNX_MODEL){
+ if(!process.env.DIAGRAM_ONNX_MODULES||!process.env.DIAGRAM_ONNX_MODEL)throw Error('Both ONNX model and module manifest required');
+ const manifest=process.env.DIAGRAM_ONNX_MODULES;
+ execFileSync('python3',[path.join(__dirname,'onnx_subgraphs.py'),process.env.DIAGRAM_ONNX_MODEL,manifest],{stdio:'inherit'});
+ require('./module-ir.cjs').verifyModuleIR(originals,edges,JSON.parse(fs.readFileSync(manifest,'utf8')));
+}
 const scaleMap=scales(originals);
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'scientific-diagram-'));
 const file=n=>path.join(tmp,n);

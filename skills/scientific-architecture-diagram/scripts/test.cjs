@@ -66,3 +66,9 @@ for(const label of ['input','q','k','v','Transformer attention']){
  const b=measureText('<text x="0" y="0" font-family="sans-serif" font-size="12">'+label+'</text>');
  assert.ok(b.width>0&&b.height>0,label);
 }
+
+const {verifyModuleIR}=require('./module-ir.cjs');
+const moduleNodes=new Map([['a',{id:'a',ports:[{id:'ao',direction:'output'}]}],['b',{id:'b',ports:[{id:'bi',direction:'input'}]}]]);
+const moduleManifest=[{id:'a',inputs:[],outputs:['z']},{id:'b',inputs:['z'],outputs:[]}];
+assert.equal(verifyModuleIR(moduleNodes,[{id:'ab',sources:['ao'],targets:['bi']}],moduleManifest),true);
+assert.throws(()=>verifyModuleIR(moduleNodes,[],moduleManifest),/Missing module edge/);
