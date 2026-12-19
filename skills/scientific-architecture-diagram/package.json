@@ -16,5 +16,8 @@
   },
   "optionalDependencies": {
     "@mr_mint/elkjs-libavoid": "0.5.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.51.1"
   }
 }

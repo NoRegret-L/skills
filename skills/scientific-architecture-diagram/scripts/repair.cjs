@@ -1,16 +1,31 @@
 'use strict';
 const cola=require('webcola');
-// Only flat edgeless panels: moving routed or nested nodes would invalidate ports/routes.
 function repair(layout,ir){
- const ns=layout.children||[];
- const overlap=ns.some((a,i)=>ns.slice(i+1).some(b=>a.x<b.x+b.width&&b.x<a.x+a.width&&a.y<b.y+b.height&&b.y<a.y+a.height));
- if(!overlap)return false;
- if(ir.edges.length||ns.some(n=>n.children?.length||n.ports?.length||n.edges?.length))return false;
- const rects=ns.map(n=>new cola.Rectangle(n.x,n.x+n.width,n.y,n.y+n.height));
- cola.removeOverlaps(rects);
- for(let i=0;i<ns.length;i++){ns[i].x=rects[i].x;ns[i].y=rects[i].y;}
- const minX=Math.min(0,...ns.map(n=>n.x)),minY=Math.min(0,...ns.map(n=>n.y));
- for(const n of ns){n.x-=minX;n.y-=minY;}
- layout.width=Math.max(layout.width,...ns.map(n=>n.x+n.width));layout.height=Math.max(layout.height,...ns.map(n=>n.y+n.height));return true;
+ // Preserve routed graphs; never move nodes with live routes.
+ function routed(n){return !!(n.edges?.length||n.ports?.length||n.children?.some(routed));}
+ if(routed(layout))return false;
+ let changed=false;
+ function visit(n){
+  const ns=n.children||[];
+  ns.forEach(visit);
+  if(!ns.length)return;
+  const overlap=ns.some((a,i)=>ns.slice(i+1).some(b=>a.x<b.x+b.width&&b.x<a.x+a.width&&a.y<b.y+b.height&&b.y<a.y+a.height));
+  if(overlap){
+   const rs=ns.map(a=>new cola.Rectangle(a.x,a.x+a.width,a.y,a.y+a.height));
+   cola.removeOverlaps(rs);
+   ns.forEach((a,i)=>{a.x=rs[i].x;a.y=rs[i].y;});
+   changed=true;
+  }
+  const padding=n.layoutOptions?.['elk.padding']||'';
+  const side=k=>Number(padding.match(new RegExp(k+'=([0-9.]+)'))?.[1]||0);
+  const dx=Math.max(0,side('left')-Math.min(...ns.map(a=>a.x)));
+  const dy=Math.max(0,side('top')-Math.min(...ns.map(a=>a.y)));
+  if(dx||dy){changed=true;ns.forEach(a=>{a.x+=dx;a.y+=dy;});}
+  const width=Math.max(n.width,...ns.map(a=>a.x+a.width+side('right')));
+  const height=Math.max(n.height,...ns.map(a=>a.y+a.height+side('bottom')));
+  if(width!==n.width||height!==n.height)changed=true;
+  n.width=width;n.height=height;
+ }
+ visit(layout);return changed;
 }
 module.exports={repair};
