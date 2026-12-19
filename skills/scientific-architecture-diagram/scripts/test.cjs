@@ -27,3 +27,7 @@ const own=new Map([['q','p'],['v','p']]);
 validateShapes(values,[{sources:['q'],targets:['z']}],own);
 assert.throws(()=>validateShapes(values,[{sources:['v'],targets:['z']}],own),/Output shape mismatch/);
 assert.throws(()=>validateShapes(values,[{sources:['p'],targets:['z']}],own),/Explicit output Value/);
+
+const {validateRoutes,validateCanvas}=require('./quality.cjs');
+assert.throws(()=>validateRoutes([{id:'bad',pts:[{x:0,y:0},{x:NaN,y:1}]}]),/Invalid route/);
+validateCanvas('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><rect x="2" y="2" width="5" height="5"/></svg>',20,20);

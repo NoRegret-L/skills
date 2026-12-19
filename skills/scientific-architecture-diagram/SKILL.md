@@ -110,3 +110,6 @@ WebCola 仅修复无边、无端口、无嵌套的平面节点重叠，之后仍
 
 ### V2.3 端口 Value 语义
 输出端口可声明 direction: output、valueShape、valueAxes；端口 ID 即 Value ID。下游形状规则读取实际源端口的 Value 形状，禁止对有显式 Value 的生产者使用含糊节点引用。多输出生产者的形状来自显式证据，暂不支持多输出算子自动推断。ELK 默认正交路由。Kiwi、libavoid-js 和锁文件仍未接入；保留 WebCola。此版本不是完整 ONNX IR。
+
+### Optional ONNX validation and rendered bounds gate
+Run `python -m pip install -r requirements-onnx.txt` and `python scripts/onnx_validate.py model.onnx values.json` to check a real ONNX model and export inferred dimensions. This is a standalone optional tool, not automatic diagram/model equivalence verification. Compiler checks finite route coordinates, container title/child overlap and resvg rendered bounds before writing SVG. Kiwi, libavoid-js, Playwright and npm lockfile remain pending.
