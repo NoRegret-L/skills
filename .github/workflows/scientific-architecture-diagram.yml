@@ -76,3 +76,22 @@ jobs:
       - name: libavoid integration
         if: always()
         run: DIAGRAM_ROUTER=libavoid node scripts/compile.cjs examples/minimal.json /tmp/libavoid.svg
+  visual:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: skills/scientific-architecture-diagram
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --ignore-scripts --no-audit --no-fund
+      - run: npm install --no-save --package-lock=false playwright@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/visual.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scientific-diagram-visual
+          path: skills/scientific-architecture-diagram/visual-results
