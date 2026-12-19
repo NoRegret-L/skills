@@ -14,7 +14,7 @@ concurrency:
   group: scientific-diagram-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  syntax:
+  smoke:
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -27,9 +27,11 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ~/.npm
-          key: scientific-diagram-npm-${{ runner.os }}-${{ hashFiles('skills/scientific-architecture-diagram/package.json') }}
-      - run: npm install --ignore-scripts --no-audit --no-fund
+          key: scientific-diagram-npm-${{ runner.os }}-${{ hashFiles('skills/scientific-architecture-diagram/package*.json') }}
       - run: |
-          node --check scripts/layout.cjs
-          node --check scripts/math.cjs
-          node --check scripts/render.cjs
+          if test -f package-lock.json; then npm ci --ignore-scripts --no-audit --no-fund; else npm install --ignore-scripts --no-audit --no-fund; fi
+      - run: |
+          for script in scripts/*.cjs; do node --check "$script"; done
+          node scripts/compile.cjs examples/minimal.json /tmp/scientific.svg /tmp/scientific.png
+          test -s /tmp/scientific.svg
+          test -s /tmp/scientific.png
