@@ -31,3 +31,7 @@ assert.throws(()=>validateShapes(values,[{sources:['p'],targets:['z']}],own),/Ex
 const {validateRoutes,validateCanvas}=require('./quality.cjs');
 assert.throws(()=>validateRoutes([{id:'bad',pts:[{x:0,y:0},{x:NaN,y:1}]}]),/Invalid route/);
 validateCanvas('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><rect x="2" y="2" width="5" height="5"/></svg>',20,20);
+
+const {verifyValues}=require('./onnx-values.cjs');
+assert.equal(verifyValues(new Map([['a',{id:'a',shape:[2,3]}]]),{a:[2,3]}),1);
+assert.throws(()=>verifyValues(new Map([['a',{id:'a',shape:[2,3]}]]),{a:[2,4]}),/ONNX shape mismatch/);

@@ -30,6 +30,7 @@ for(const e of edges)for(const id of [...e.sources,...e.targets])if(!endpoints.h
 const owners=new Map();
 for(const n of originals.values())for(const p of n.ports||[])owners.set(p.id,n.id);
 validateShapes(originals,edges,owners);
+if(process.env.DIAGRAM_ONNX_VALUES)require('./onnx-values.cjs').verifyValues(originals,JSON.parse(fs.readFileSync(process.env.DIAGRAM_ONNX_VALUES,'utf8')));
 const scaleMap=scales(originals);
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'scientific-diagram-'));
 const file=n=>path.join(tmp,n);

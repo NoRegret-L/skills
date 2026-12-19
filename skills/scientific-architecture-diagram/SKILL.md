@@ -113,3 +113,6 @@ WebCola 仅修复无边、无端口、无嵌套的平面节点重叠，之后仍
 
 ### Optional ONNX validation and rendered bounds gate
 Run `python -m pip install -r requirements-onnx.txt` and `python scripts/onnx_validate.py model.onnx values.json` to check a real ONNX model and export inferred dimensions. This is a standalone optional tool, not automatic diagram/model equivalence verification. Compiler checks finite route coordinates, container title/child overlap and resvg rendered bounds before writing SVG. Kiwi, libavoid-js, Playwright and npm lockfile remain pending.
+
+### Optional routing and ONNX shape comparison
+Set `DIAGRAM_ROUTER=libavoid` to use the pinned optional elkjs-libavoid adapter after ELK layout; missing dependencies or routes fail explicitly. Existing geometry gates remain active. Set `DIAGRAM_ONNX_VALUES=values.json` to compare matching node/output-port IDs against the official ONNX export; at least one match is required, unresolved dimensions fail. This is partial shape comparison, not topology equivalence or full coverage. Default ELK routing remains unchanged. Kiwi, Playwright, complex fixtures and lockfile remain pending.
