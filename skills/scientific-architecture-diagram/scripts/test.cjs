@@ -35,3 +35,5 @@ validateCanvas('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><
 const {verifyValues}=require('./onnx-values.cjs');
 assert.equal(verifyValues(new Map([['a',{id:'a',shape:[2,3]}]]),{a:[2,3]}),1);
 assert.throws(()=>verifyValues(new Map([['a',{id:'a',shape:[2,3]}]]),{a:[2,4]}),/ONNX shape mismatch/);
+
+assert.throws(()=>verifyValues(new Map([['a',{id:'a',shape:[2]}],['b',{id:'b',shape:[2]}]]),{a:[2]}),/Missing ONNX Value ID/);
