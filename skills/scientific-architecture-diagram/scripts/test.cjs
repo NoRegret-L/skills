@@ -46,3 +46,11 @@ const bounds=sceneBounds([{box:{xmin:0,ymin:0,xmax:20,ymax:20}}],[{id:'e',pts:[{
 assert.deepEqual(bounds[0],[-.5,-.5,20.5,20.5]);
 assert.ok(bounds.some(b=>b[1]===-3.5));
 assert.throws(()=>fitCanvas('',20,20),/Explicit unclipped/);
+
+const {verifyTopology}=require('./onnx-topology.cjs');
+const modelGraph={nodes:[{id:'sub',op:'Sub',domain:'',inputs:['q','k'],outputs:['z']}]};
+const modelNodes=new Map([['q',{id:'q',shape:[2]}],['k',{id:'k',shape:[2]}],['sub',{id:'sub',operation:'Sub'}]]);
+const modelEdges=[{sources:['q'],targets:['sub'],inputIndex:0},{sources:['k'],targets:['sub'],inputIndex:1}];
+assert.equal(verifyTopology(modelNodes,modelEdges,modelGraph),1);
+assert.throws(()=>verifyTopology(modelNodes,modelEdges.map(e=>({...e,inputIndex:1-e.inputIndex})),modelGraph),/identity mismatch/);
+assert.throws(()=>verifyTopology(modelNodes,modelEdges.slice(1),modelGraph),/count mismatch/);

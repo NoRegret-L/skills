@@ -31,6 +31,10 @@ const owners=new Map();
 for(const n of originals.values())for(const p of n.ports||[])owners.set(p.id,n.id);
 validateShapes(originals,edges,owners);
 if(process.env.DIAGRAM_ONNX_VALUES)require('./onnx-values.cjs').verifyValues(originals,JSON.parse(fs.readFileSync(process.env.DIAGRAM_ONNX_VALUES,'utf8')));
+if(process.env.DIAGRAM_ONNX_TOPOLOGY){
+ const graph=JSON.parse(fs.readFileSync(process.env.DIAGRAM_ONNX_TOPOLOGY,'utf8'));
+ require('./onnx-topology.cjs').verifyTopology(originals,edges,graph);
+}
 const scaleMap=scales(originals);
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'scientific-diagram-'));
 const file=n=>path.join(tmp,n);

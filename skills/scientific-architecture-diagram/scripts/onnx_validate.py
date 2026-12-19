@@ -7,6 +7,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("model")
     parser.add_argument("output")
+    parser.add_argument("--topology", action="store_true")
     args = parser.parse_args()
     model = onnx.load(args.model)
     onnx.checker.check_model(model)
@@ -20,7 +21,12 @@ def main():
             continue
         values[value.name] = [d.dim_value if d.HasField("dim_value") else d.dim_param if d.HasField("dim_param") else None for d in tensor.shape.dim]
     with open(args.output, "w", encoding="utf-8") as out:
-        json.dump(values, out, indent=2)
+        graph = model.graph
+        topology = {"values": values, "nodes": [
+            {"id": n.name, "op": n.op_type, "domain": n.domain, "inputs": list(n.input), "outputs": list(n.output)}
+            for n in graph.node
+        ]}
+        json.dump(topology if args.topology else values, out, indent=2)
 
 if __name__ == "__main__":
     main()
