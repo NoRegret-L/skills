@@ -10,7 +10,7 @@ function measure(body){
   if(!b||![b.x,b.y,b.width,b.height].every(Number.isFinite))throw Error('Cannot measure content; check fonts');
   return b;
 }
-function prepare(n,m,esc){
+function prepare(n,m,esc,scale){
   if(n.axes&&(!n.shape||n.axes.length!==n.shape.length))throw Error('Axis/shape mismatch '+n.id);
   if(['tensor','matrix','feature-map'].includes(n.kind)&&!n.shape)throw Error('Missing shape '+n.id);
   if(n.kind==='matrix'&&n.shape.length!==2)throw Error('Matrix rank must be two '+n.id);
@@ -20,7 +20,7 @@ function prepare(n,m,esc){
   if(label){const body='<text x="0" y="0" font-family="sans-serif" font-size="'+font+'" fill="#101828">'+esc(label)+'</text>';add(body,measure(body));}
   if(['tensor','matrix','feature-map'].includes(n.kind)){
     // Schematic glyph, not a quantitative mapping of dimension magnitudes.
-    const w=font*4,h=font*3,d=font;
+    const w=scale?n.shape[1]*scale:font*4,h=scale?n.shape[0]*scale:font*3,d=scale&&n.shape.length===3?n.shape[2]*scale:font;
     const paths=n.kind==='matrix'?['M0 0 H'+w+' V'+h+' H0 Z','M0 '+h/2+' H'+w,'M'+w/2+' 0 V'+h]:['M0 0 H'+w+' V'+h+' H0 Z','M0 0 L'+d+' '+(-d)+' H'+(w+d)+' L'+w+' 0','M'+w+' 0 L'+(w+d)+' '+(-d)+' V'+(h-d)+' L'+w+' '+h];
     const bounds=paths.map(svgPathBbox);
     const x=Math.min(...bounds.map(b=>b[0]))-.5,y=Math.min(...bounds.map(b=>b[1]))-.5;

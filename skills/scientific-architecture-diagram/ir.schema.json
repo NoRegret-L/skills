@@ -138,6 +138,47 @@
         "operation": {
           "type": "string",
           "minLength": 1
+        },
+        "comparisonGroup": {
+          "type": "string",
+          "minLength": 1
+        },
+        "shapeRule": {
+          "type": "object",
+          "required": [
+            "op",
+            "inputs"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "enum": [
+                "MatMul",
+                "Add",
+                "Mul",
+                "Reshape",
+                "Transpose",
+                "Concat"
+              ]
+            },
+            "inputs": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string"
+              }
+            },
+            "axis": {
+              "type": "integer"
+            },
+            "perm": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
         }
       },
       "additionalProperties": false

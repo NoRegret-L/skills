@@ -89,6 +89,10 @@ description: 从论文、代码、公式或科研描述重建真实结构，设�
 执行 `node scripts/compile.cjs ir.json final.svg preview.png`；输入参考 ir.schema.json 和 examples/minimal.json。Ajv 校验结构，检查 ID 和端点，再调用 MathJax、ELK、Flatten.js 粗粒度几何检测及 SVG 编译，最后可选 resvg 预览。科学来源写入 metadata；来源字符串不是事实真实性证明。
 此入口支持矩形模块、矩阵、张量及特征图示意图元、单源单目标边、基础嵌套布局及独立路径公式。resvg 测量文字，MathJax viewBox 推导公式尺度，svg-path-bbox 计算示意路径边界；输入尺寸为可选最小值。shape 与 axes 明示真实维度，示意图元不按维度数值比例绘制。参考 NN-SVG (https://github.com/alexlenail/NN-SVG) 与 Net2Vis (https://github.com/viscom-ulm/Net2Vis) 的视觉语法，独立实现，不复制源码。默认字号和留白是排版先验而非科学参数。当前检测覆盖矩形包含、非祖先矩形重叠、内容包围盒及非端点障碍的中心线路由；不覆盖字形、描边、marker、端点侵入或完整科学拓扑验收。遇到不支持的公式引用明确失败，不静默丢失。复杂图仍按第2–5节扩展并独立验收，不宣称通用求解完成。
 
+### 4.3 维度与约束修复
+可选 comparisonGroup 要求同类型、同轴语义的二维或三维对象；共享尺度由组内最大维度和默认四个字号的图元预算确定，保留比例，不宣称目标画布最优。极小图元须人工检查可读性。shapeRule 支持 ONNX 规范的具体正整数形状子集 MatMul、Add、Mul、Reshape、Transpose、Concat；校验显式输入 ID 和输出形状，不支持符号维度、零维度、动态 reshape 或完整 ONNX 图推断。参考 https://onnx.ai/onnx/operators/ 与 Net2Vis，独立实现。
+WebCola 仅修复无边、无端口、无嵌套的平面节点重叠，之后仍执行独立几何检测；其他冲突明确失败，不移动已有路由的节点。libavoid (https://www.adaptagrams.org/documentation/libavoid.html) 为可选外部路由候选，目前未提供自动调用适配器；使用时必须保留端口、重新检测并报告未验证能力。
+
 ## 5. 交付门禁
 - **失败回归**：保留失败用例、对象 ID、冲突类型和实际检测依据；修复后复验相关约束及受影响门禁。检测器须区分递归成员、非成员及合法端口接触；边界框近似须明确标注，不宣称任意曲线或字形的精确检测。未执行的检查不得记为零冲突。
 - **输出范围**：正式图形交付仅为独立静态 SVG；不生成 HTML、Mermaid、Canvas、WebGL 或交互式网页作为替代。通过 viewBox 保持缩放比例，并按实际使用尺寸验证可读性。

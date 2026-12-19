@@ -1,0 +1,19 @@
+'use strict';
+// Concrete positive dimensions only; ONNX operator semantics, not ONNX Runtime.
+const equal=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
+function broadcast(a,b){const out=[];for(let i=1;i<=Math.max(a.length,b.length);i++){const x=a[a.length-i]??1,y=b[b.length-i]??1;if(x!==y&&x!==1&&y!==1)throw Error('Broadcast mismatch');out.unshift(Math.max(x,y));}return out;}
+function infer(r,ss,target){
+ const a=ss[0],b=ss[1];const arity=n=>{if(ss.length!==n)throw Error('Invalid input count');};
+ switch(r.op){
+ case 'Add':case 'Mul':arity(2);return broadcast(a,b);
+ case 'MatMul':{arity(2);const x=a.length===1?[1,...a]:a,y=b.length===1?[...b,1]:b;if(x.at(-1)!==y.at(-2))throw Error('MatMul contraction mismatch');return [...broadcast(x.slice(0,-2),y.slice(0,-2)),...(a.length===1?[]:[x.at(-2)]),...(b.length===1?[]:[y.at(-1)])];}
+ case 'Reshape':arity(1);if(!target||a.reduce((x,y)=>x*BigInt(y),1n)!==target.reduce((x,y)=>x*BigInt(y),1n))throw Error('Reshape element count mismatch');return target;
+ case 'Transpose':{arity(1);const p=r.perm??a.map((_,i)=>a.length-i-1);if(p.length!==a.length||new Set(p).size!==a.length||p.some(i=>i<0||i>=a.length))throw Error('Invalid permutation');return p.map(i=>a[i]);}
+ case 'Concat':{const axis=r.axis<0?r.axis+a.length:r.axis;if(!Number.isInteger(axis)||axis<0||axis>=a.length)throw Error('Invalid concat axis');const out=[...a];out[axis]=0;for(const s of ss){if(s.length!==a.length||s.some((v,i)=>i!==axis&&v!==a[i]))throw Error('Concat mismatch');out[axis]+=s[axis];}return out;}
+ default:throw Error('Unsupported shape rule');
+ }
+}
+function validateShapes(nodes){for(const n of nodes.values()){if(!n.shapeRule)continue;const ss=n.shapeRule.inputs.map(id=>{const s=nodes.get(id)?.shape;if(!s)throw Error('Missing input shape '+id);return s;});const out=infer(n.shapeRule,ss,n.shape);if(!n.shape||!equal(out,n.shape))throw Error('Output shape mismatch '+n.id+': '+out.join('x'));}}
+function scales(nodes){const groups=new Map(),out=new Map();for(const n of nodes.values()){if(!n.comparisonGroup)continue;if(!['matrix','tensor','feature-map'].includes(n.kind)||!n.shape||![2,3].includes(n.shape.length)||!n.axes||n.axes.length!==n.shape.length)throw Error('Comparison group requires explicit 2D/3D axes '+n.id);const group=groups.get(n.comparisonGroup)||[];if(group.length&&(!equal(group[0].axes,n.axes)||group[0].kind!==n.kind))throw Error('Incompatible comparison group '+n.comparisonGroup);group.push(n);groups.set(n.comparisonGroup,group);}
+ for(const group of groups.values()){const max=Math.max(...group.flatMap(n=>n.shape));const s=48/max;for(const n of group)out.set(n.id,s);}return out;}
+module.exports={infer,validateShapes,scales};

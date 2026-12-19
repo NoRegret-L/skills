@@ -1,0 +1,15 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {infer,scales}=require('./shapes.cjs');
+const {repair}=require('./repair.cjs');
+assert.deepEqual(infer({op:'MatMul'},[[64,32],[32,16]]),[64,16]);
+assert.throws(()=>infer({op:'MatMul'},[[64,32],[16,64]]));
+assert.deepEqual(infer({op:'Add'},[[2,1],[3]]),[2,3]);
+assert.deepEqual(infer({op:'Transpose'},[[2,3]]),[3,2]);
+assert.deepEqual(infer({op:'Concat',axis:-1},[[2,3],[2,4]]),[2,7]);
+assert.throws(()=>infer({op:'Reshape'},[[2,3]],[5]));
+const nodes=new Map([['a',{id:'a',kind:'matrix',shape:[4,8],axes:['r','c'],comparisonGroup:'g'}],['b',{id:'b',kind:'matrix',shape:[2,4],axes:['r','c'],comparisonGroup:'g'}]]);
+assert.equal(scales(nodes).get('a'),scales(nodes).get('b'));
+const layout={width:20,height:20,children:[{x:0,y:0,width:10,height:10},{x:2,y:2,width:10,height:10}]};
+assert.equal(repair(layout,{edges:[]}),true);
+const [a,b]=layout.children;assert.ok(a.x+a.width<=b.x+1e-8||b.x+b.width<=a.x+1e-8||a.y+a.height<=b.y+1e-8||b.y+b.height<=a.y+1e-8);

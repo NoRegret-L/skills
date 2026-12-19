@@ -6,6 +6,8 @@ const {execFileSync} = require('node:child_process');
 const Ajv = require('ajv');
 const {Box, Segment, Point} = require('@flatten-js/core');
 const {prepare, glyph} = require('./geometry.cjs');
+const {validateShapes, scales} = require('./shapes.cjs');
+const {repair} = require('./repair.cjs');
 const schema = require('../ir.schema.json');
 const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
 const [input,output,preview] = process.argv.slice(2);
@@ -24,6 +26,8 @@ function scan(n,root=false){
 }
 scan(ir,true);
 for(const e of edges)for(const id of [...e.sources,...e.targets])if(!endpoints.has(id))throw Error('Unknown endpoint: '+id);
+validateShapes(originals);
+const scaleMap=scales(originals);
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'scientific-diagram-'));
 const file=n=>path.join(tmp,n);
 const run=(script,...args)=>execFileSync(process.execPath,[path.join(__dirname,script),...args],{stdio:'inherit'});
@@ -32,11 +36,12 @@ try {
   fs.writeFileSync(file('tex.json'),JSON.stringify(texNodes.map(n=>n.tex)));
   run('math.cjs',file('tex.json'),file('math.json'));
   const math=new Map(JSON.parse(fs.readFileSync(file('math.json'),'utf8')).map((m,i)=>[texNodes[i].id,m]));
-  const measured = new Map([...originals.values()].filter(n=>n!==ir).map(n=>[n.id,prepare(n,math.get(n.id),esc)]));
-  function clean(n){const {label,tex,source,kind,shape,axes,operation,...rest}=n; const m=measured.get(n.id); if(m){rest.width=m.width;rest.height=m.height;if(n.children?.length)rest.layoutOptions={...rest.layoutOptions,'elk.padding':`[top=${m.height},left=${m.pad},bottom=${m.pad},right=${m.pad}]`};}return {...rest,...(n.children?{children:n.children.map(clean)}:{}),...(n.edges?{edges:n.edges.map(({source,...e})=>e)}:{})};}
+  const measured = new Map([...originals.values()].filter(n=>n!==ir).map(n=>[n.id,prepare(n,math.get(n.id),esc,scaleMap.get(n.id))]));
+  function clean(n){const {label,tex,source,kind,shape,axes,operation,comparisonGroup,shapeRule,...rest}=n; const m=measured.get(n.id); if(m){rest.width=m.width;rest.height=m.height;if(n.children?.length)rest.layoutOptions={...rest.layoutOptions,'elk.padding':`[top=${m.height},left=${m.pad},bottom=${m.pad},right=${m.pad}]`};}return {...rest,...(n.children?{children:n.children.map(clean)}:{}),...(n.edges?{edges:n.edges.map(({source,...e})=>e)}:{})};}
   fs.writeFileSync(file('graph.json'),JSON.stringify(clean(ir)));
   run('layout.cjs',file('graph.json'),file('layout.json'));
   const layout=JSON.parse(fs.readFileSync(file('layout.json'),'utf8'));
+  repair(layout,ir);
   const boxes=[], routes=[], backgrounds=[], labels=[], problems=[];
   function walk(n,ox=0,oy=0,anc=[]){
     const x=ox+(n.x||0),y=oy+(n.y||0),root=anc.length===0;
