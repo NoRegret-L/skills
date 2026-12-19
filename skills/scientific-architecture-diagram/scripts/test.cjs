@@ -13,3 +13,11 @@ assert.equal(scales(nodes).get('a'),scales(nodes).get('b'));
 const layout={width:20,height:20,children:[{x:0,y:0,width:10,height:10},{x:2,y:2,width:10,height:10}]};
 assert.equal(repair(layout,{edges:[]}),true);
 const [a,b]=layout.children;assert.ok(a.x+a.width<=b.x+1e-8||b.x+b.width<=a.x+1e-8||a.y+a.height<=b.y+1e-8||b.y+b.height<=a.y+1e-8);
+
+const {validateShapes}=require('./shapes.cjs');
+const graph=new Map([['a',{shape:[2,3]}],['b',{shape:[3,4]}],['c',{shape:[2,4],shapeRule:{op:'MatMul',inputs:['a','b']}}]]);
+const es=[{sources:['a'],targets:['c'],inputIndex:0},{sources:['b'],targets:['c'],inputIndex:1}];
+validateShapes(graph,es);
+assert.throws(()=>validateShapes(graph,[{...es[0],sources:['b']},es[1]]),/disagree/);
+assert.throws(()=>validateShapes(graph,es.map(({inputIndex,...e})=>e)),/inputIndex/);
+graph.get('c').shapeRule={op:'MatMul'};validateShapes(graph,es);

@@ -14,14 +14,14 @@ function prepare(n,m,esc,scale){
   if(n.axes&&(!n.shape||n.axes.length!==n.shape.length))throw Error('Axis/shape mismatch '+n.id);
   if(['tensor','matrix','feature-map'].includes(n.kind)&&!n.shape)throw Error('Missing shape '+n.id);
   if(n.kind==='matrix'&&n.shape.length!==2)throw Error('Matrix rank must be two '+n.id);
-  const label=n.label+(n.operation?' · '+n.operation:'')+(n.shape?' ['+n.shape.join(' × ')+']':'')+(n.axes?' ('+n.axes.join(', ')+')':'');
+  const label=n.label+(scale===0?' (schematic; not to scale)':'')+(n.operation?' · '+n.operation:'')+(n.shape?' ['+n.shape.join(' × ')+']':'')+(n.axes?' ('+n.axes.join(', ')+')':'');
   const parts=[];
   function add(body,b){parts.push({body,b});}
   if(label){const body='<text x="0" y="0" font-family="sans-serif" font-size="'+font+'" fill="#101828">'+esc(label)+'</text>';add(body,measure(body));}
   if(['tensor','matrix','feature-map'].includes(n.kind)){
     // Schematic glyph, not a quantitative mapping of dimension magnitudes.
     const w=scale?n.shape[1]*scale:font*4,h=scale?n.shape[0]*scale:font*3,d=scale&&n.shape.length===3?n.shape[2]*scale:font;
-    const paths=n.kind==='matrix'?['M0 0 H'+w+' V'+h+' H0 Z','M0 '+h/2+' H'+w,'M'+w/2+' 0 V'+h]:['M0 0 H'+w+' V'+h+' H0 Z','M0 0 L'+d+' '+(-d)+' H'+(w+d)+' L'+w+' 0','M'+w+' 0 L'+(w+d)+' '+(-d)+' V'+(h-d)+' L'+w+' '+h];
+    const paths=n.kind==='matrix'||n.shape.length===2?['M0 0 H'+w+' V'+h+' H0 Z','M0 '+h/2+' H'+w,'M'+w/2+' 0 V'+h]:['M0 0 H'+w+' V'+h+' H0 Z','M0 0 L'+d+' '+(-d)+' H'+(w+d)+' L'+w+' 0','M'+w+' 0 L'+(w+d)+' '+(-d)+' V'+(h-d)+' L'+w+' '+h];
     const bounds=paths.map(svgPathBbox);
     const x=Math.min(...bounds.map(b=>b[0]))-.5,y=Math.min(...bounds.map(b=>b[1]))-.5;
     const right=Math.max(...bounds.map(b=>b[2]))+.5,bottom=Math.max(...bounds.map(b=>b[3]))+.5;

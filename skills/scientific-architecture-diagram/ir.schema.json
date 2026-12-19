@@ -146,8 +146,7 @@
         "shapeRule": {
           "type": "object",
           "required": [
-            "op",
-            "inputs"
+            "op"
           ],
           "additionalProperties": false,
           "properties": {
@@ -215,6 +214,10 @@
         "source": {
           "type": "string",
           "minLength": 1
+        },
+        "inputIndex": {
+          "type": "integer",
+          "minimum": 0
         }
       },
       "additionalProperties": false

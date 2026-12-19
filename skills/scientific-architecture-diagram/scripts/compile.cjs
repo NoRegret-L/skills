@@ -26,7 +26,9 @@ function scan(n,root=false){
 }
 scan(ir,true);
 for(const e of edges)for(const id of [...e.sources,...e.targets])if(!endpoints.has(id))throw Error('Unknown endpoint: '+id);
-validateShapes(originals);
+const owners=new Map();
+for(const n of originals.values())for(const p of n.ports||[])owners.set(p.id,n.id);
+validateShapes(originals,edges,owners);
 const scaleMap=scales(originals);
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'scientific-diagram-'));
 const file=n=>path.join(tmp,n);
@@ -37,7 +39,7 @@ try {
   run('math.cjs',file('tex.json'),file('math.json'));
   const math=new Map(JSON.parse(fs.readFileSync(file('math.json'),'utf8')).map((m,i)=>[texNodes[i].id,m]));
   const measured = new Map([...originals.values()].filter(n=>n!==ir).map(n=>[n.id,prepare(n,math.get(n.id),esc,scaleMap.get(n.id))]));
-  function clean(n){const {label,tex,source,kind,shape,axes,operation,comparisonGroup,shapeRule,...rest}=n; const m=measured.get(n.id); if(m){rest.width=m.width;rest.height=m.height;if(n.children?.length)rest.layoutOptions={...rest.layoutOptions,'elk.padding':`[top=${m.height},left=${m.pad},bottom=${m.pad},right=${m.pad}]`};}return {...rest,...(n.children?{children:n.children.map(clean)}:{}),...(n.edges?{edges:n.edges.map(({source,...e})=>e)}:{})};}
+  function clean(n){const {label,tex,source,kind,shape,axes,operation,comparisonGroup,shapeRule,...rest}=n; const m=measured.get(n.id); if(m){rest.width=m.width;rest.height=m.height;if(n.children?.length)rest.layoutOptions={...rest.layoutOptions,'elk.padding':`[top=${m.height},left=${m.pad},bottom=${m.pad},right=${m.pad}]`};}return {...rest,...(n.children?{children:n.children.map(clean)}:{}),...(n.edges?{edges:n.edges.map(({source,inputIndex,...e})=>e)}:{})};}
   fs.writeFileSync(file('graph.json'),JSON.stringify(clean(ir)));
   run('layout.cjs',file('graph.json'),file('layout.json'));
   const layout=JSON.parse(fs.readFileSync(file('layout.json'),'utf8'));
