@@ -65,6 +65,12 @@ def export(root, receipt, converter, workspace):
     shutil.copytree(root, project)
     if capture(project) != approved["snapshot"]:
         raise ValueError("Copy differs from approval")
+    checker = converter.with_name("svg_quality_checker.py")
+    if not checker.is_file():
+        raise ValueError("Missing upstream SVG quality checker")
+    subprocess.run([sys.executable, str(checker), str(project),
+                    "--quick-generate", "--canonical-authoring", "--stage", "final", "--json"],
+                   check=True, timeout=900)
     subprocess.run([sys.executable, str(converter), str(project),
                     "--quick-generate", "--no-image-optimize",
                     "--native-charts-and-tables", "-t", "none"],
